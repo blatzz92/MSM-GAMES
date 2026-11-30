@@ -4,27 +4,107 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080b16">
-  <title>MSM-GAMES</title>
+  <title>MSM-GAMES Başlatıcı</title>
   <style>
-    html, body, iframe {
-      width: 100%;
-      height: 100%;
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
       margin: 0;
-      border: 0;
-      display: block;
-      overflow: hidden;
-      background: #080b16;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: #f4f6ff;
+      background: radial-gradient(ellipse at center, #17233c 0%, #090d19 68%);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      text-align: center;
     }
+    main { width: min(440px, 100%); }
+    h1 { margin: 0 0 12px; font-size: clamp(2rem, 8vw, 3rem); }
+    p { margin: 0 0 22px; color: #b7c1dc; line-height: 1.6; }
+    button {
+      min-width: 210px;
+      padding: 14px 22px;
+      border: 0;
+      border-radius: 12px;
+      color: #07121c;
+      background: linear-gradient(105deg, #80e8ff, #b5a2ff);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+    button:disabled { cursor: wait; opacity: .7; }
+    #status { min-height: 1.6em; margin-top: 16px; font-size: .95rem; }
   </style>
 </head>
 <body>
-  <!-- Load the deployed site directly so relative assets resolve from GitHub Pages. -->
-  <iframe
-    id="launcher"
-    title="MSM-GAMES"
-    src="https://blatzz92.github.io/MSM-GAMES/"
-    allow="fullscreen"
-    referrerpolicy="strict-origin-when-cross-origin">
-  </iframe>
+  <main>
+    <h1>MSM-GAMES</h1>
+    <p>Oyun kütüphanesini GitHub API üzerinden yeni bir pencerede aç.</p>
+    <button id="launch" type="button">Oyunları Aç</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+      const API_URL = 'https://api.github.com/repos/blatzz92/MSM-GAMES/contents/index.html?ref=main';
+      const SITE_URL = 'https://blatzz92.github.io/MSM-GAMES/';
+      const button = document.getElementById('launch');
+      const status = document.getElementById('status');
+
+      function decodeBase64Utf8(value) {
+        const binary = atob(value.replace(/\s/g, ''));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        if (window.TextDecoder) return new TextDecoder('utf-8').decode(bytes);
+        let escaped = '';
+        for (let i = 0; i < bytes.length; i++) escaped += '%' + bytes[i].toString(16).padStart(2, '0');
+        return decodeURIComponent(escaped);
+      }
+
+      function showError(popup, message) {
+        if (popup && !popup.closed) {
+          popup.document.open();
+          popup.document.write('<!doctype html><html lang="tr"><meta charset="utf-8"><title>MSM-GAMES</title><body style="font:16px system-ui;background:#080b16;color:#f4f6ff;padding:2rem"><h1>Oyunlar açılamadı</h1><p id="message"></p><p>İnternet bağlantını kontrol edip başlatıcıdan tekrar deneyebilirsin.</p></body></html>');
+          popup.document.close();
+          popup.document.getElementById('message').textContent = message;
+        }
+        status.textContent = message;
+        button.disabled = false;
+        button.textContent = 'Tekrar Dene';
+      }
+
+      button.addEventListener('click', async () => {
+        // Pencereyi tıklama sırasında aç: akıllı tahtalardaki popup engelleyicileri aşmaya yardımcı olur.
+        const popup = window.open('about:blank', 'MSM_GAMES');
+        if (!popup) {
+          status.textContent = 'Yeni pencere açılamadı. Bu site için açılır pencerelere izin verip tekrar dene.';
+          return;
+        }
+        button.disabled = true;
+        button.textContent = 'Yükleniyor…';
+        status.textContent = 'index.html GitHub API üzerinden alınıyor…';
+        try {
+          const response = await fetch(API_URL, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+          if (!response.ok) throw new Error(response.status === 403 ? 'GitHub API sınırına ulaşıldı veya istek engellendi.' : `GitHub API yanıtı: ${response.status}`);
+          const file = await response.json();
+          if (file.type !== 'file' || typeof file.content !== 'string') throw new Error('GitHub API geçerli index.html içeriği döndürmedi.');
+          const html = decodeBase64Utf8(file.content);
+          if (!/<html[\s>]/i.test(html)) throw new Error('Alınan dosya geçerli bir HTML sayfası değil.');
+          // index.html içindeki göreli görsel ve dosya yolları GitHub Pages kökünden çözülsün.
+          const withBase = html.replace(/<head([^>]*)>/i, `<head$1>\n  <base href="${SITE_URL}">`);
+          popup.document.open();
+          popup.document.write(withBase);
+          popup.document.close();
+          status.textContent = 'Oyun kütüphanesi yeni pencerede açıldı.';
+          button.disabled = false;
+          button.textContent = 'Yeniden Aç';
+        } catch (error) {
+          console.error('MSM-GAMES yüklenemedi:', error);
+          showError(popup, error.message || 'Beklenmeyen bir hata oluştu.');
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
