@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MSM Games - Akıllı Tahta Sürümü</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, Arial, sans-serif; user-select: none; }
+    body { background-color: #121212; color: #e0e0e0; padding: 15px; font-size: 13px; height: 100vh; display: flex; flex-direction: column; }
+    
+    header { border-bottom: 2px solid #00d2ff; padding-bottom: 10px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+    h1 { color: #00d2ff; font-size: 22px; font-weight: bold; }
+    
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .version-tag { background: #222; color: #00d2ff; border: 1px solid #00d2ff; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+
+    .head-btn { background: #2a2a2a; border: 1px solid #444; color: #ccc; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; transition: 0.2s; }
+    .head-btn:hover { background: #00d2ff; color: #000; border-color: #00d2ff; }
+    .ruffle-toggle.active { background: #28a745; color: #fff; border-color: #28a745; }
+
+    .controls { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .controls-left { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    input[type="text"] { background: #222; border: 1px solid #444; color: #fff; padding: 8px 12px; font-size: 14px; width: 220px; border-radius: 4px; }
+
+    .cat-btn { background: #222; border: 1px solid #444; color: #ccc; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
+    .cat-btn.active { background: #00d2ff; color: #000; border-color: #00d2ff; }
+
+    .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 15px; flex: 1; overflow-y: auto; }
+    .game-card { background: #222; border: 1px solid #333; padding: 15px 10px; text-align: center; border-radius: 6px; cursor: pointer; min-height: 80px; display: flex; align-items: center; justify-content: center; }
+    .game-card:hover { border-color: #00d2ff; background: #2a2a2a; transform: translateY(-2px); }
+    .game-title { color: #fff; font-weight: bold; font-size: 14px; word-break: break-word; }
+
+    .pagination { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+    .page-btn { background: #222; border: 1px solid #444; color: #fff; padding: 8px 14px; cursor: pointer; border-radius: 4px; font-size: 13px; font-weight: bold; }
+    .page-btn.active { background: #00d2ff; color: #000; border-color: #00d2ff; }
+
+    #player-modal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.95); justify-content: center; align-items: center; flex-direction: column; z-index: 9999; }
+    
+    .player-box { background: #0a0a0a; border: 2px solid #00d2ff; padding: 12px; width: 940px; max-width: 98vw; display: flex; flex-direction: column; border-radius: 10px; box-shadow: 0 0 25px rgba(0,210,255,0.2); }
+    
+    .player-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .player-buttons { display: flex; gap: 8px; }
+    
+    .close-btn { background: #d9534f; color: #fff; border: none; padding: 6px 14px; cursor: pointer; font-weight: bold; border-radius: 4px; font-size: 12px; }
+    .fs-btn { background: #007bff; color: #fff; border: none; padding: 6px 14px; cursor: pointer; font-weight: bold; border-radius: 4px; font-size: 12px; }
+    
+    #swf-container { width: 100%; height: 380px; background: #111; position: relative; border-radius: 6px; overflow: hidden; border: 1px solid #333; outline: none; }
+
+    #splash-screen {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(18, 18, 18, 0.95);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      z-index: 10; text-align: center; padding: 20px;
+    }
+    #splash-screen h2 { color: #00d2ff; font-size: 26px; margin-bottom: 10px; }
+    #splash-screen p { color: #aaa; font-size: 14px; margin-bottom: 25px; }
+    .baslat-btn {
+      background: #28a745; color: white; border: none; padding: 15px 40px;
+      font-size: 20px; font-weight: bold; border-radius: 8px; cursor: pointer;
+      box-shadow: 0 4px 15px rgba(40,167,69,0.4); transition: 0.2s;
+    }
+    .baslat-btn:hover { background: #218838; transform: scale(1.05); }
+
+    #player-modal.is-fullscreen { padding: 0; background: #000; }
+    #player-modal.is-fullscreen .player-box { width: 100vw !important; height: 100vh !important; max-width: 100vw !important; border: none !important; border-radius: 0 !important; padding: 0 !important; }
+    #player-modal.is-fullscreen .player-header { position: absolute; top: 10px; right: 10px; z-index: 10001; background: rgba(0,0,0,0.7); padding: 5px 10px; border-radius: 6px; }
+    #player-modal.is-fullscreen #playing-title { display: none; }
+    #player-modal.is-fullscreen #swf-container { flex: 1; height: auto !important; width: 100vw; }
+
+    /* MİLİMETRİK SANAL KLAVYE */
+    #sanal-klavye {
+      display: flex;
+      background: #181818;
+      border-top: 2px solid #00d2ff;
+      margin-top: 10px;
+      padding: 10px;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .klavye-satir {
+      display: flex;
+      gap: 5px;
+      width: 100%;
+      justify-content: center;
+    }
+    .tus {
+      background: #2a2a2a; color: #fff; border: 1px solid #444; padding: 11px 0;
+      text-align: center; border-radius: 5px; font-size: 13px; font-weight: bold; cursor: pointer; touch-action: manipulation;
+      display: flex; align-items: center; justify-content: center;
+      width: 6.5%; 
+    }
+    
+    /* GÖRÜNMEYEN DENGELEYİCİ TUŞLAR */
+    .tus.bos-tus {
+      background: transparent;
+      border: 1px dashed #222;
+      cursor: default;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .t-esc { width: 8%; font-size: 11px; }
+    .t-back { width: 10%; font-size: 11px; }
+    .t-tab { width: 8%; font-size: 11px; }
+    .t-enter { width: 11.5%; font-size: 11px; }
+    .t-shift { width: 12.5%; font-size: 11px; }
+    .t-space { width: 45%; }
+    .t-arrow { width: 9%; }
+
+    .tus:not(.bos-tus):active { background: #00d2ff !important; color: #000 !important; }
+
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 20000; }
+    .modal-card { background: #1f1f1f; border: 2px solid #00d2ff; padding: 25px; border-radius: 8px; width: 440px; color: #fff; }
+    .modal-card h3 { color: #00d2ff; margin-bottom: 15px; font-size: 18px; border-bottom: 1px solid #333; padding-bottom: 8px; }
+    .ayar-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; font-size: 14px; }
+    .ayar-row select { background: #333; color: #fff; border: 1px solid #555; padding: 6px 10px; border-radius: 4px; font-size: 13px; }
+    .info-box { background: #111; border: 1px solid #333; padding: 12px; border-radius: 6px; margin-bottom: 15px; font-size: 13px; line-height: 1.6; }
+    .info-box strong { color: #00d2ff; }
+  </style>
+</head>
+<body>
+
+  <div id="main-content">
+    <header>
+      <h1>MSM Games</h1>
+      <div class="header-right">
+        <button class="head-btn" onclick="infoAcModal(true)">ℹ️ Info</button>
+        <button class="head-btn" onclick="ayarlariAcModal(true)">⚙️ Ayarlar</button>
+        <span class="version-tag" id="version-display">v1.0</span>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="controls-left">
+        <button id="cat-swf-btn" class="cat-btn active" onclick="kategoriDegistir('swf')">SWF Games</button>
+        <button id="cat-html-btn" class="cat-btn" onclick="kategoriDegistir('html')">HTML Games</button>
+      </div>
+      <input type="text" id="search-input" placeholder="Oyun ara..." oninput="onSearch()">
+    </div>
+
+    <div class="game-grid" id="game-grid"></div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <div id="player-modal">
+    <div class="player-box" id="player-box">
+      <div class="player-header">
+        <span id="playing-title" style="color: #00d2ff; font-weight: bold;">Oynatılıyor...</span>
+        <div class="player-buttons">
+          <button class="fs-btn" id="fs-toggle-btn" onclick="toggleFullScreen()">[  ] TAM EKRAN</button>
+          <button class="close-btn" onclick="closeGame()">X KAPAT</button>
+        </div>
+      </div>
+      
+      <div id="swf-container" tabindex="0"></div>
+
+      <!-- KUSURSUZ HİZALANMIŞ SANAL KLAVYE -->
+      <div id="sanal-klavye">
+        <!-- Satır 1: ESC + 10 Rakam + Backspace -->
+        <div class="klavye-satir">
+          <button class="tus t-esc" onmousedown="tusBas('Escape'); return false;" onmouseup="tusBirak('Escape')" ontouchstart="tusBas('Escape'); return false;" ontouchend="tusBirak('Escape')">ESC</button>
+          <button class="tus" onmousedown="tusBas('1'); return false;" onmouseup="tusBirak('1')" ontouchstart="tusBas('1'); return false;" ontouchend="tusBirak('1')">1</button>
+          <button class="tus" onmousedown="tusBas('2'); return false;" onmouseup="tusBirak('2')" ontouchstart="tusBas('2'); return false;" ontouchend="tusBirak('2')">2</button>
+          <button class="tus" onmousedown="tusBas('3'); return false;" onmouseup="tusBirak('3')" ontouchstart="tusBas('3'); return false;" ontouchend="tusBirak('3')">3</button>
+          <button class="tus" onmousedown="tusBas('4'); return false;" onmouseup="tusBirak('4')" ontouchstart="tusBas('4'); return false;" ontouchend="tusBirak('4')">4</button>
+          <button class="tus" onmousedown="tusBas('5'); return false;" onmouseup="tusBirak('5')" ontouchstart="tusBas('5'); return false;" ontouchend="tusBirak('5')">5</button>
+          <button class="tus" onmousedown="tusBas('6'); return false;" onmouseup="tusBirak('6')" ontouchstart="tusBas('6'); return false;" ontouchend="tusBirak('6')">6</button>
+          <button class="tus" onmousedown="tusBas('7'); return false;" onmouseup="tusBirak('7')" ontouchstart="tusBas('7'); return false;" ontouchend="tusBirak('7')">7</button>
+          <button class="tus" onmousedown="tusBas('8'); return false;" onmouseup="tusBirak('8')" ontouchstart="tusBas('8'); return false;" ontouchend="tusBirak('8')">8</button>
+          <button class="tus" onmousedown="tusBas('9'); return false;" onmouseup="tusBirak('9')" ontouchstart="tusBas('9'); return false;" ontouchend="tusBirak('9')">9</button>
+          <button class="tus" onmousedown="tusBas('0'); return false;" onmouseup="tusBirak('0')" ontouchstart="tusBas('0'); return false;" ontouchend="tusBirak('0')">0</button>
+          <button class="tus t-back" onmousedown="tusBas('Backspace'); return false;" onmouseup="tusBirak('Backspace')" ontouchstart="tusBas('Backspace'); return false;" ontouchend="tusBirak('Backspace')">🔙</button>
+        </div>
+        <!-- Satır 2: TAB + QWERTYUIOPĞÜ + 2 Dengeleyici -->
+        <div class="klavye-satir">
+          <button class="tus t-tab" onmousedown="tusBas('Tab'); return false;" onmouseup="tusBirak('Tab')" ontouchstart="tusBas('Tab'); return false;" ontouchend="tusBirak('Tab')">TAB</button>
+          <button class="tus" onmousedown="tusBas('q'); return false;" onmouseup="tusBirak('q')" ontouchstart="tusBas('q'); return false;" ontouchend="tusBirak('q')">Q</button>
+          <button class="tus" onmousedown="tusBas('w'); return false;" onmouseup="tusBirak('w')" ontouchstart="tusBas('w'); return false;" ontouchend="tusBirak('w')">W</button>
+          <button class="tus" onmousedown="tusBas('e'); return false;" onmouseup="tusBirak('e')" ontouchstart="tusBas('e'); return false;" ontouchend="tusBirak('e')">E</button>
+          <button class="tus" onmousedown="tusBas('r'); return false;" onmouseup="tusBirak('r')" ontouchstart="tusBas('r'); return false;" ontouchend="tusBirak('r')">R</button>
+          <button class="tus" onmousedown="tusBas('t'); return false;" onmouseup="tusBirak('t')" ontouchstart="tusBas('t'); return false;" ontouchend="tusBirak('t')">T</button>
+          <button class="tus" onmousedown="tusBas('y'); return false;" onmouseup="tusBirak('y')" ontouchstart="tusBas('y'); return false;" ontouchend="tusBirak('y')">Y</button>
+          <button class="tus" onmousedown="tusBas('u'); return false;" onmouseup="tusBirak('u')" ontouchstart="tusBas('u'); return false;" ontouchend="tusBirak('u')">U</button>
+          <button class="tus" onmousedown="tusBas('ı'); return false;" onmouseup="tusBirak('ı')" ontouchstart="tusBas('ı'); return false;" ontouchend="tusBirak('ı')">I</button>
+          <button class="tus" onmousedown="tusBas('o'); return false;" onmouseup="tusBirak('o')" ontouchstart="tusBas('o'); return false;" ontouchend="tusBirak('o')">O</button>
+          <button class="tus" onmousedown="tusBas('p'); return false;" onmouseup="tusBirak('p')" ontouchstart="tusBas('p'); return false;" ontouchend="tusBirak('p')">P</button>
+          <button class="tus" onmousedown="tusBas('ğ'); return false;" onmouseup="tusBirak('ğ')" ontouchstart="tusBas('ğ'); return false;" ontouchend="tusBirak('ğ')">Ğ</button>
+          <button class="tus" onmousedown="tusBas('ü'); return false;" onmouseup="tusBirak('ü')" ontouchstart="tusBas('ü'); return false;" ontouchend="tusBirak('ü')">Ü</button>
+          <button class="tus bos-tus"></button>
+          <button class="tus bos-tus"></button>
+        </div>
+        <!-- Satır 3: Sol Dengeleyici + ASDFGHJKLŞİ + ENTER -->
+        <div class="klavye-satir">
+          <button class="tus bos-tus"></button>
+          <button class="tus" onmousedown="tusBas('a'); return false;" onmouseup="tusBirak('a')" ontouchstart="tusBas('a'); return false;" ontouchend="tusBirak('a')">A</button>
+          <button class="tus" onmousedown="tusBas('s'); return false;" onmouseup="tusBirak('s')" ontouchstart="tusBas('s'); return false;" ontouchend="tusBirak('s')">S</button>
+          <button class="tus" onmousedown="tusBas('d'); return false;" onmouseup="tusBirak('d')" ontouchstart="tusBas('d'); return false;" ontouchend="tusBirak('d')">D</button>
+          <button class="tus" onmousedown="tusBas('f'); return false;" onmouseup="tusBirak('f')" ontouchstart="tusBas('f'); return false;" ontouchend="tusBirak('f')">F</button>
+          <button class="tus" onmousedown="tusBas('g'); return false;" onmouseup="tusBirak('g')" ontouchstart="tusBas('g'); return false;" ontouchend="tusBirak('g')">G</button>
+          <button class="tus" onmousedown="tusBas('h'); return false;" onmouseup="tusBirak('h')" ontouchstart="tusBas('h'); return false;" ontouchend="tusBirak('h')">H</button>
+          <button class="tus" onmousedown="tusBas('j'); return false;" onmouseup="tusBirak('j')" ontouchstart="tusBas('j'); return false;" ontouchend="tusBirak('j')">J</button>
+          <button class="tus" onmousedown="tusBas('k'); return false;" onmouseup="tusBirak('k')" ontouchstart="tusBas('k'); return false;" ontouchend="tusBirak('k')">K</button>
+          <button class="tus" onmousedown="tusBas('l'); return false;" onmouseup="tusBirak('l')" ontouchstart="tusBas('l'); return false;" ontouchend="tusBirak('l')">L</button>
+          <button class="tus" onmousedown="tusBas('ş'); return false;" onmouseup="tusBirak('ş')" ontouchstart="tusBas('ş'); return false;" ontouchend="tusBirak('ş')">Ş</button>
+          <button class="tus" onmousedown="tusBas('i'); return false;" onmouseup="tusBirak('i')" ontouchstart="tusBas('i'); return false;" ontouchend="tusBirak('i')">İ</button>
+          <button class="tus t-enter" onmousedown="tusBas('Enter'); return false;" onmouseup="tusBirak('Enter')" ontouchstart="tusBas('Enter'); return false;" ontouchend="tusBirak('Enter')">ENTER</button>
+        </div>
+        <!-- Satır 4: SHIFT + ZXCVBNMÖÇ + Yukarı Ok + 4 Dengeleyici Boş Tuş -->
+        <div class="klavye-satir">
+          <button class="tus t-shift" onmousedown="tusBas('Shift'); return false;" onmouseup="tusBirak('Shift')" ontouchstart="tusBas('Shift'); return false;" ontouchend="tusBirak('Shift')">SHIFT</button>
+          <button class="tus" onmousedown="tusBas('z'); return false;" onmouseup="tusBirak('z')" ontouchstart="tusBas('z'); return false;" ontouchend="tusBirak('z')">Z</button>
+          <button class="tus" onmousedown="tusBas('x'); return false;" onmouseup="tusBirak('x')" ontouchstart="tusBas('x'); return false;" ontouchend="tusBirak('x')">X</button>
+          <button class="tus" onmousedown="tusBas('c'); return false;" onmouseup="tusBirak('c')" ontouchstart="tusBas('c'); return false;" ontouchend="tusBirak('c')">C</button>
+          <button class="tus" onmousedown="tusBas('v'); return false;" onmouseup="tusBirak('v')" ontouchstart="tusBas('v'); return false;" ontouchend="tusBirak('v')">V</button>
+          <button class="tus" onmousedown="tusBas('b'); return false;" onmouseup="tusBirak('b')" ontouchstart="tusBas('b'); return false;" ontouchend="tusBirak('b')">B</button>
+          <button class="tus" onmousedown="tusBas('n'); return false;" onmouseup="tusBirak('n')" ontouchstart="tusBas('n'); return false;" ontouchend="tusBirak('n')">N</button>
+          <button class="tus" onmousedown="tusBas('m'); return false;" onmouseup="tusBirak('m')" ontouchstart="tusBas('m'); return false;" ontouchend="tusBirak('m')">M</button>
+          <button class="tus" onmousedown="tusBas('ö'); return false;" onmouseup="tusBirak('ö')" ontouchstart="tusBas('ö'); return false;" ontouchend="tusBirak('ö')">Ö</button>
+          <button class="tus" onmousedown="tusBas('ç'); return false;" onmouseup="tusBirak('ç')" ontouchstart="tusBas('ç'); return false;" ontouchend="tusBirak('ç')">Ç</button>
+          <button class="tus t-arrow" onmousedown="tusBas('ArrowUp'); return false;" onmouseup="tusBirak('ArrowUp')" ontouchstart="tusBas('ArrowUp'); return false;" ontouchend="tusBirak('ArrowUp')">⬆️</button>
+          <button class="tus bos-tus"></button>
+          <button class="tus bos-tus"></button>
+          <button class="tus bos-tus"></button>
+          <button class="tus bos-tus"></button>
+        </div>
+        <!-- Satır 5: BOŞLUK + 3 Ok Tuşu -->
+        <div class="klavye-satir">
+          <button class="tus t-space" onmousedown="tusBas(' '); return false;" onmouseup="tusBirak(' ')" ontouchstart="tusBas(' '); return false;" ontouchend="tusBirak(' ')">BOŞLUK (SPACE)</button>
+          <button class="tus t-arrow" onmousedown="tusBas('ArrowLeft'); return false;" onmouseup="tusBirak('ArrowLeft')" ontouchstart="tusBas('ArrowLeft'); return false;" ontouchend="tusBirak('ArrowLeft')">⬅️</button>
+          <button class="tus t-arrow" onmousedown="tusBas('ArrowDown'); return false;" onmouseup="tusBirak('ArrowDown')" ontouchstart="tusBas('ArrowDown'); return false;" ontouchend="tusBirak('ArrowDown')">⬇️</button>
+          <button class="tus t-arrow" onmousedown="tusBas('ArrowRight'); return false;" onmouseup="tusBirak('ArrowRight')" ontouchstart="tusBas('ArrowRight'); return false;" ontouchend="tusBirak('ArrowRight')">➡️</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="ayar-modal" class="modal-overlay">
+    <div class="modal-card">
+      <h3>⚙️ Akıllı Tahta & Site Ayarları</h3>
+      <div class="ayar-row">
+        <label>Ruffle Öykünücü (Flash Player):</label>
+        <button id="ruffle-toggle-btn" class="ruffle-toggle head-btn" onclick="toggleRuffle()">Ruffle: KAPALI</button>
+      </div>
+      <div class="ayar-row">
+        <label>Sanal Klavye Görünümü:</label>
+        <select id="klavye-mod-select" onchange="klavyeModDegistir(this.value)">
+          <option value="mod-genis">Geniş (Ekranı Kaplayan)</option>
+          <option value="mod-yakin">Yakın / Kompakt (Ortalanmış)</option>
+        </select>
+      </div>
+      <div class="ayar-row">
+        <label>Klavye Modu:</label>
+        <select id="klavye-tip-select" onchange="klavyeTipDegistir(this.value)">
+          <option value="sanal">MSM Sanal Klavye (Ekran Klavyesi)</option>
+          <option value="orjinal">Orijinal / Fiziksel Klavye</option>
+        </select>
+      </div>
+      <button class="head-btn" style="width: 100%; margin-top: 10px; background: #00d2ff; color: #000;" onclick="ayarlariAcModal(false)">Tamam / Kapat</button>
+    </div>
+  </div>
+
+  <div id="info-modal" class="modal-overlay">
+    <div class="modal-card">
+      <h3>ℹ️ Sistem Bilgisi (Info)</h3>
+      <div class="info-box">
+        <p><strong>Platform İsmi:</strong> MSM Games</p>
+        <p><strong>Oyun Motoru:</strong> Tri-Engine</p>
+        <p><strong>Sürüm:</strong> <span id="info-version-text">Yükleniyor...</span></p>
+      </div>
+      <button class="head-btn" style="width: 100%; background: #00d2ff; color: #000;" onclick="infoAcModal(false)">Kapat</button>
+    </div>
+  </div>
+
+  <script>
+    var githubUser = "blatzz92"; 
+    var githubRepo = "MSM-GAMES";      
+    var swfGamesData = [];
+    var htmlGamesData = [];
+    var aktifKategori = 'swf'; 
+    var currentPage = 1;
+    var itemsPerPage = 15;
+    var searchQuery = '';
+    var ruffleActive = false;
+    var secilenOyun = null;
+    var klavyeTipi = localStorage.getItem("klavye_tipi") || "sanal";
+
+    function toggleRuffle() {
+      ruffleActive = !ruffleActive;
+      if (ruffleActive) {
+        localStorage.setItem("ruffle_status", "true");
+      } else {
+        localStorage.removeItem("ruffle_status");
+      }
+      location.reload();
+    }
+
+    function initLauncher() {
+      var savedRuffle = localStorage.getItem("ruffle_status");
+      var btn = document.getElementById("ruffle-toggle-btn");
+      if (savedRuffle === "true") {
+        ruffleActive = true;
+        if (btn) {
+          btn.className = "ruffle-toggle head-btn active";
+          btn.innerText = "Ruffle: AÇIK";
+        }
+        var script = document.createElement("script");
+        script.id = "ruffle-script";
+        script.src = "https://unpkg.com/@ruffle-rs/ruffle";
+        document.head.appendChild(script);
+      }
+
+      var savedKlavyeMod = localStorage.getItem("klavye_mod") || "mod-genis";
+      klavyeModDegistir(savedKlavyeMod);
+      document.getElementById("klavye-mod-select").value = savedKlavyeMod;
+
+      klavyeTipDegistir(klavyeTipi);
+      document.getElementById("klavye-tip-select").value = klavyeTipi;
+
+      loadGithubFolder('swf games/other games', 'swf');
+      loadGithubFolder('games', 'html');
+      
+      // GitHub'daki settings.json dosyasından sürüm bilgisini çekme
+      fetchVersionFromSettings();
+    }
+
+    function fetchVersionFromSettings() {
+      var settingsUrl = "https://raw.githubusercontent.com/" + githubUser + "/" + githubRepo + "/main/settings.json";
+      var versionDisplayTag = document.getElementById("version-display");
+      var infoVersionText = document.getElementById("info-version-text");
+
+      fetch(settingsUrl)
+        .then(function(response) {
+          if (!response.ok) {
+            throw new Error("Dosya bulunamadı");
+          }
+          return response.json();
+        })
+        .then(function(data) {
+          var ver = data.versiyon ? data.versiyon : "bilinmeyen";
+          if (versionDisplayTag) versionDisplayTag.innerText = "v" + ver;
+          if (infoVersionText) infoVersionText.innerText = ver;
+        })
+        .catch(function(error) {
+          if (versionDisplayTag) versionDisplayTag.innerText = "bilinmeyen";
+          if (infoVersionText) infoVersionText.innerText = "bilinmeyen";
+        });
+    }
+
+    function kategoriDegistir(kat) {
+      aktifKategori = kat;
+      currentPage = 1;
+      document.getElementById("cat-swf-btn").className = "cat-btn" + (kat === 'swf' ? " active" : "");
+      document.getElementById("cat-html-btn").className = "cat-btn" + (kat === 'html' ? " active" : "");
+      renderGrid();
+    }
+
+    function loadGithubFolder(folderPath, kategori) {
+      var apiUrl = "https://api.github.com/repos/" + githubUser + "/" + githubRepo + "/contents/" + folderPath;
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", apiUrl, true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            var files = JSON.parse(xhr.responseText);
+            for (var i = 0; i < files.length; i++) {
+              var file = files[i];
+              var nameLower = file.name.toLowerCase();
+              if (kategori === 'swf' && nameLower.indexOf(".swf") !== -1) {
+                var cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/_/g, " ");
+                swfGamesData.push({
+                  name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
+                  file: file.download_url,
+                  type: 'swf'
+                });
+              } else if (kategori === 'html') {
+                if (nameLower.indexOf(".html") !== -1 || nameLower.indexOf(".htm") !== -1) {
+                  var cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/_/g, " ");
+                  htmlGamesData.push({
+                    name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
+                    file: "https://" + githubUser + ".github.io/" + githubRepo + "/" + folderPath + "/" + file.name,
+                    type: 'html'
+                  });
+                } else if (file.type === "dir") {
+                  var cleanName = file.name.replace(/_/g, " ");
+                  htmlGamesData.push({
+                    name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
+                    file: "https://" + githubUser + ".github.io/" + githubRepo + "/" + folderPath + "/" + file.name + "/index.html",
+                    type: 'html'
+                  });
+                }
+              }
+            }
+            renderGrid();
+          } catch(e) {}
+        }
+      };
+      xhr.send();
+    }
+
+    function getActiveGamesData() {
+      return aktifKategori === 'swf' ? swfGamesData : htmlGamesData;
+    }
+
+    function getFilteredGames() {
+      var activeData = getActiveGamesData();
+      var filtered = [];
+      for (var i = 0; i < activeData.length; i++) {
+        var g = activeData[i];
+        if (g.name.toLowerCase().indexOf(searchQuery.toLowerCase()) !== -1) {
+          filtered.push(g);
+        }
+      }
+      return filtered;
+    }
+
+    function renderGrid() {
+      var filtered = getFilteredGames();
+      var grid = document.getElementById("game-grid");
+      grid.innerHTML = "";
+
+      var startIndex = (currentPage - 1) * itemsPerPage;
+      var pageGames = filtered.slice(startIndex, startIndex + itemsPerPage);
+
+      if (pageGames.length === 0) {
+        grid.innerHTML = "<p style='grid-column: 1/-1; text-align:center; padding:20px; color:#888;'>Oyun yükleniyor veya bulunamadı...</p>";
+      } else {
+        for (var i = 0; i < pageGames.length; i++) {
+          var game = pageGames[i];
+          var card = document.createElement("div");
+          card.className = "game-card";
+          card.onclick = (function(gObj) {
+            return function() {
+              oyunTiklandi(gObj);
+            };
+          })(game);
+          card.innerHTML = "<div class='game-title'>" + game.name + "</div>";
+          grid.appendChild(card);
+        }
+      }
+      renderPagination(filtered.length);
+    }
+
+    function renderPagination(totalItems) {
+      var totalPages = Math.ceil(totalItems / itemsPerPage);
+      var container = document.getElementById("pagination");
+      container.innerHTML = "";
+      if (totalPages <= 1) return;
+
+      for (var i = 1; i <= totalPages; i++) {
+        var btn = document.createElement("button");
+        btn.className = "page-btn" + (i === currentPage ? " active" : "");
+        btn.innerText = i;
+        btn.onclick = (function(pageNum) {
+          return function() {
+            currentPage = pageNum;
+            renderGrid();
+          };
+        })(i);
+        container.appendChild(btn);
+      }
+    }
+
+    function onSearch() {
+      searchQuery = document.getElementById("search-input").value;
+      currentPage = 1;
+      renderGrid();
+    }
+
+    function oyunTiklandi(gameObj) {
+      if (gameObj.type === 'html') {
+        window.open(gameObj.file, '_blank');
+        return;
+      }
+
+      secilenOyun = gameObj;
+      var playerModal = document.getElementById("player-modal");
+      if (playerModal) playerModal.style.display = "flex";
+      var playingTitle = document.getElementById("playing-title");
+      if (playingTitle) playingTitle.innerText = gameObj.name;
+
+      var container = document.getElementById("swf-container");
+      if (container) {
+        container.innerHTML = `
+          <div id="splash-screen">
+            <h2 id="splash-title">${gameObj.name}</h2>
+            <p>Oyunu başlatmak için aşağıdaki Tamam / Başlat butonuna tıklayın.</p>
+            <button class="baslat-btn" onclick="oyunuBaslatGercek()">▶ TAMAM / OYUNA BAŞLA</button>
+          </div>
+        `;
+      }
+    }
+
+    function oyunuBaslatGercek() {
+      if (!secilenOyun) return;
+      var container = document.getElementById("swf-container");
+      var filePath = secilenOyun.file;
+      
+      if (ruffleActive) {
+        container.innerHTML = '<object id="game-element" data="' + filePath + '" width="100%" height="100%"><embed src="' + filePath + '" width="100%" height="100%"></embed></object>';
+      } else {
+        container.innerHTML = '<object id="game-element" width="100%" height="100%"><param name="movie" value="' + filePath + '"><embed src="' + filePath + '" width="100%" height="100%"></embed></object>';
+      }
+
+      setTimeout(function() {
+        var el = document.getElementById("game-element");
+        var cont = document.getElementById("swf-container");
+        if (cont) cont.focus();
+        if (el && el.contentWindow) {
+          el.contentWindow.focus();
+        }
+      }, 300);
+    }
+
+    function toggleFullScreen() {
+      var modal = document.getElementById("player-modal");
+      if (!document.fullscreenElement) {
+        modal.requestFullscreen();
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    document.addEventListener('fullscreenchange', handleFSChange);
+    function handleFSChange() {
+      var modal = document.getElementById("player-modal");
+      var fsBtn = document.getElementById("fs-toggle-btn");
+      if (document.fullscreenElement) {
+        modal.classList.add("is-fullscreen");
+        fsBtn.innerText = "❌ TAM EKRANDAN ÇIK";
+        fsBtn.style.background = "#d9534f";
+      } else {
+        modal.classList.remove("is-fullscreen");
+        fsBtn.innerText = "[  ] TAM EKRAN";
+        fsBtn.style.background = "#007bff";
+      }
+    }
+
+    function closeGame() {
+      tumTuslariBirak();
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      }
+      var container = document.getElementById("swf-container");
+      if (container) {
+        container.innerHTML = ""; 
+      }
+      var playerModal = document.getElementById("player-modal");
+      if (playerModal) {
+        playerModal.style.display = "none";
+      }
+      secilenOyun = null;
+    }
+
+    function ayarlariAcModal(acik) {
+      document.getElementById("ayar-modal").style.display = acik ? "flex" : "none";
+    }
+
+    function infoAcModal(acik) {
+      document.getElementById("info-modal").style.display = acik ? "flex" : "none";
+    }
+
+    function klavyeModDegistir(mod) {
+      var klavye = document.getElementById("sanal-klavye");
+      klavye.className = mod;
+      localStorage.setItem("klavye_mod", mod);
+    }
+
+    function klavyeTipDegistir(tip) {
+      klavyeTipi = tip;
+      localStorage.setItem("klavye_tipi", tip);
+      var sanalKlavyeEl = document.getElementById("sanal-klavye");
+      if (tip === "orjinal") {
+        sanalKlavyeEl.style.display = "none";
+      } else {
+        sanalKlavyeEl.style.display = "flex"; 
+      }
+    }
+
+    function tusBas(keyName) {
+      var gameEl = document.getElementById("game-element");
+      if (!gameEl) return;
+
+      var ev = new KeyboardEvent("keydown", {
+        key: keyName,
+        code: keyName,
+        bubbles: true,
+        cancelable: true
+      });
+
+      gameEl.dispatchEvent(ev);
+      if (gameEl.contentWindow) {
+        gameEl.contentWindow.dispatchEvent(ev);
+      }
+    }
+
+    function tusBirak(keyName) {
+      var gameEl = document.getElementById("game-element");
+      if (!gameEl) return;
+
+      var ev = new KeyboardEvent("keyup", {
+        key: keyName,
+        code: keyName,
+        bubbles: true,
+        cancelable: true
+      });
+
+      gameEl.dispatchEvent(ev);
+      if (gameEl.contentWindow) {
+        gameEl.contentWindow.dispatchEvent(ev);
+      }
+    }
+
+    function tumTuslariBirak() {
+      var commonKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 't', 'T', ' ', 'Enter', 'Shift'];
+      for (var i = 0; i < commonKeys.length; i++) {
+        tusBirak(commonKeys[i]);
+      }
+    }
+
+    window.onload = function() {
+      initLauncher();
+    };
+
+    window.addEventListener('blur', function() {
+      tumTuslariBirak();
+    });
+  </script>
+</body>
+</html>
