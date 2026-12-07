@@ -151,7 +151,6 @@
                 var cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/_/g, " ");
                 htmlGamesData.push({
                   name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
-                  // Doğrudan raw linkini kaydediyoruz
                   rawUrl: "https://raw.githubusercontent.com/" + githubUser + "/" + githubRepo + "/main/" + folderPath + "/" + file.name
                 });
               }
@@ -163,13 +162,12 @@
       xhr.send();
     }
 
-    // 2. ADIM: Oyuna basınca raw ile çekip çalıştırma mekanizması
+    // 2. ADIM: Oyuna basınca raw ile çekip çalıştırma
     function oyunuAc(gameObj) {
       var titleEl = document.getElementById("game-viewer-title");
       titleEl.innerText = gameObj.name + " (Raw ile Çekiliyor...)";
       document.getElementById("game-viewer-modal").style.display = "flex";
       
-      // GitHub Raw üzerinden fetch atarak kodu içeri alıyoruz
       fetch(gameObj.rawUrl)
         .then(function(response) {
           if (!response.ok) throw new Error("Oyun çekilemedi!");
@@ -188,13 +186,19 @@
         });
     }
 
+    // 3. ADIM: Kapatınca oyunu ve arkadaki döngüleri/sesleri tamamen sonlandırma
     function kapatOyunViewer() {
       document.getElementById("game-viewer-modal").style.display = "none";
       var iframe = document.getElementById("game-iframe");
+      
+      // Iframe kaynağını sıfırla ve içeriği temizle (Bug önleyici)
+      iframe.src = "about:blank";
       var doc = iframe.contentDocument || iframe.contentWindow.document;
       doc.open();
-      doc.write(""); // Temizle
+      doc.write(""); 
       doc.close();
+      
+      document.getElementById("game-viewer-title").innerText = "Oyun Yükleniyor...";
     }
 
     function getFilteredGames() {
@@ -223,7 +227,6 @@
           var game = pageGames[i];
           var card = document.createElement("div");
           card.className = "game-card";
-          // Karta tıklayınca raw çekme fonksiyonunu tetikliyoruz
           card.onclick = (function(gObj) {
             return function() {
               oyunuAc(gObj);
