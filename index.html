@@ -68,16 +68,28 @@
     <div class="pagination" id="pagination"></div>
   </div>
 
+  <!-- Info Modalı -->
   <div id="info-modal" class="modal-overlay">
     <div class="modal-card">
       <h3>ℹ️ Sistem Bilgisi (Info)</h3>
       <div class="info-box">
         <p><strong>Platform İsmi:</strong> MSM Games</p>
         <p><strong>Oyun Motoru:</strong> Tri-engine</p>
-        <p><strong>Yapımcılar:</strong>Blatzz92,Mcreating0m,SemoFarki</p>
+        <p><strong>Yapımcılar:</strong> Blatzz92, Mcreating0m, SemoFarki</p>
         <p><strong>Sürüm:</strong> <span id="info-version-text">Yükleniyor...</span></p>
       </div>
       <button class="head-btn" style="width: 100%; background: #00d2ff; color: #000;" onclick="infoAcModal(false)">Kapat</button>
+    </div>
+  </div>
+
+  <!-- Oyun Oynatıcı Tam Ekran Modalı -->
+  <div id="game-viewer-modal" class="modal-overlay" style="padding: 0;">
+    <div style="width: 100%; height: 100%; background: #121212; display: flex; flex-direction: column;">
+      <div style="background: #1f1f1f; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #00d2ff;">
+        <h3 id="game-viewer-title" style="color: #00d2ff; margin: 0; font-size: 16px;">Oyun Yükleniyor...</h3>
+        <button class="head-btn" onclick="kapatOyunViewer()">Kapat ❌</button>
+      </div>
+      <iframe id="game-iframe" style="width: 100%; flex: 1; border: none; background: #fff;"></iframe>
     </div>
   </div>
 
@@ -100,36 +112,30 @@
     }
 
     function initLauncher() {
-      // Logonun GitHub'dan çekilmesi (Görselinizi icon.png olarak yüklediğiniz varsayılmıştır)
       document.getElementById("logo-img").src = "https://raw.githubusercontent.com/" + githubUser + "/" + githubRepo + "/main/icon.png";
-
       loadGithubFolder('games');
       fetchVersionFromSettings();
     }
 
     function fetchVersionFromSettings() {
       var settingsUrl = "https://raw.githubusercontent.com/" + githubUser + "/" + githubRepo + "/main/data/settings.json";
-      var versionDisplayTag = document.getElementById("version");
-      var infoVersionText = document.getElementById("about");
+      var infoVersionText = document.getElementById("info-version-text");
 
       fetch(settingsUrl)
         .then(function(response) {
-          if (!response.ok) {
-            throw new Error("Dosya bulunamadı");
-          }
+          if (!response.ok) throw new Error("Dosya bulunamadı");
           return response.json();
         })
         .then(function(data) {
           var ver = data.versiyon ? data.versiyon : "1.0";
-          if (versionDisplayTag) versionDisplayTag.innerText = "v" + ver;
           if (infoVersionText) infoVersionText.innerText = ver;
         })
         .catch(function(error) {
-          if (versionDisplayTag) versionDisplayTag.innerText = "v1.0";
           if (infoVersionText) infoVersionText.innerText = "1.0";
         });
     }
 
+    // 1. ADIM: GitHub klasörünü tarayıp .html uzantılı oyunları listeleme
     function loadGithubFolder(folderPath) {
       var apiUrl = "https://api.github.com/repos/" + githubUser + "/" + githubRepo + "/contents/" + folderPath;
       var xhr = new XMLHttpRequest();
@@ -145,7 +151,8 @@
                 var cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/_/g, " ");
                 htmlGamesData.push({
                   name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
-                  file: "https://" + githubUser + ".github.io/" + githubRepo + "/" + folderPath + "/" + file.name
+                  // Doğrudan raw linkini kaydediyoruz
+                  rawUrl: "https://raw.githubusercontent.com/" + githubUser + "/" + githubRepo + "/main/" + folderPath + "/" + file.name
                 });
               }
             }
@@ -154,6 +161,40 @@
         }
       };
       xhr.send();
+    }
+
+    // 2. ADIM: Oyuna basınca raw ile çekip çalıştırma mekanizması
+    function oyunuAc(gameObj) {
+      var titleEl = document.getElementById("game-viewer-title");
+      titleEl.innerText = gameObj.name + " (Raw ile Çekiliyor...)";
+      document.getElementById("game-viewer-modal").style.display = "flex";
+      
+      // GitHub Raw üzerinden fetch atarak kodu içeri alıyoruz
+      fetch(gameObj.rawUrl)
+        .then(function(response) {
+          if (!response.ok) throw new Error("Oyun çekilemedi!");
+          return response.text();
+        })
+        .then(function(htmlContent) {
+          titleEl.innerText = gameObj.name;
+          var iframe = document.getElementById("game-iframe");
+          var doc = iframe.contentDocument || iframe.contentWindow.document;
+          doc.open();
+          doc.write(htmlContent);
+          doc.close();
+        })
+        .catch(function(err) {
+          titleEl.innerText = gameObj.name + " (Hata: Çekilemedi!)";
+        });
+    }
+
+    function kapatOyunViewer() {
+      document.getElementById("game-viewer-modal").style.display = "none";
+      var iframe = document.getElementById("game-iframe");
+      var doc = iframe.contentDocument || iframe.contentWindow.document;
+      doc.open();
+      doc.write(""); // Temizle
+      doc.close();
     }
 
     function getFilteredGames() {
@@ -176,15 +217,16 @@
       var pageGames = filtered.slice(startIndex, startIndex + itemsPerPage);
 
       if (pageGames.length === 0) {
-        grid.innerHTML = "<p style='grid-column: 1/-1; text-align:center; padding:20px; color:#888;'>Oyun yükleniyor veya bulunamadı...</p>";
+        grid.innerHTML = "<p style='grid-column: 1/-1; text-align:center; padding:20px; color:#888;'>Oyunlar taranıyor veya bulunamadı...</p>";
       } else {
         for (var i = 0; i < pageGames.length; i++) {
           var game = pageGames[i];
           var card = document.createElement("div");
           card.className = "game-card";
+          // Karta tıklayınca raw çekme fonksiyonunu tetikliyoruz
           card.onclick = (function(gObj) {
             return function() {
-              window.open(gObj.file, '_blank');
+              oyunuAc(gObj);
             };
           })(game);
           card.innerHTML = "<div class='game-title'>" + game.name + "</div>";
