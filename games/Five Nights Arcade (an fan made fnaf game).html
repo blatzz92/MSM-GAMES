@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FNAF Game Launcher - Menü</title>
+    <title>Five Nights at Nightshift - Nightmare Edition</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=VT323&family=Creepster&display=swap');
         
         * {
             user-select: none;
@@ -14,82 +14,1346 @@
             font-family: 'VT323', monospace;
         }
 
+        .font-creep {
+            font-family: 'Creepster', cursive;
+        }
+
         body {
-            background-color: #050505;
+            background-color: #020202;
             color: #fff;
             overflow: hidden;
         }
 
-        /* CRT Scanline Effect */
+        /* Enhanced CRT & Vignette Effect */
         .crt::after {
             content: " ";
             display: block;
             position: absolute;
             top: 0; left: 0; bottom: 0; right: 0;
-            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-            z-index: 50;
-            background-size: 100% 3px, 6px 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%), 
+                        radial-gradient(circle, rgba(0,0,0,0) 50%, rgba(0,0,0,0.95) 100%),
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.05), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.05));
+            z-index: 40;
+            background-size: 100% 3px, 100% 100%, 6px 100%;
             pointer-events: none;
         }
 
-        .glitch-hover:hover {
-            text-shadow: 2px 2px #ef4444, -2px -2px #3b82f6;
+        /* Intense Jumpscare Screen Shake */
+        .shake-intense {
+            animation: shake 0.04s infinite alternate;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(16px, -16px) rotate(2.5deg); filter: contrast(200%) hue-rotate(90deg); }
+            50% { transform: translate(-16px, 16px) rotate(-2.5deg); filter: invert(30%); }
+            100% { transform: translate(20px, 12px) rotate(3deg); filter: contrast(300%); }
+        }
+
+        /* Camera Glitch Flash */
+        .glitch-flash {
+            animation: flash 0.1s ease-out;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0.9; background: #500; }
+            50% { opacity: 0.3; background: #fff; }
+            100% { opacity: 1; }
+        }
+
+        /* Creepy Red Screen Pulsing */
+        .danger-pulse {
+            animation: pulse-red 1.2s infinite alternate;
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: inset 0 0 20px rgba(255, 0, 0, 0.2); }
+            100% { box-shadow: inset 0 0 80px rgba(255, 0, 0, 0.8); }
         }
     </style>
 </head>
 <body class="flex items-center justify-center min-h-screen bg-black crt">
 
-    <!-- UYARI EKRANI MODAL -->
-    <div id="warning-screen" class="fixed inset-0 bg-black/95 z-40 flex flex-col items-center justify-center p-6 text-center">
-        <div class="max-w-xl bg-neutral-950 border-4 border-red-700 p-8 rounded-xl shadow-[0_0_50px_rgba(185,28,28,0.4)] flex flex-col items-center animate-pulse">
-            <span class="text-6xl mb-4">⚠️</span>
-            <h2 class="text-4xl font-extrabold text-red-600 tracking-wider mb-4 glitch-hover">
-                GÜVENLİK UYARISI
-            </h2>
-            <p class="text-2xl text-neutral-200 mb-6 leading-relaxed">
-                Bu oyun abartı korkutucu ve patlayan ışıklar vardır.
-            </p>
-            <button onclick="startGame()" class="px-8 py-3 bg-red-700 hover:bg-red-600 text-white text-2xl font-bold rounded-lg border-2 border-red-500 shadow-lg transition transform hover:scale-105 active:scale-95 cursor-pointer">
-                TAMAM (DEVAM ET)
+    <!-- GAME CONTAINER -->
+    <div id="game-container" class="relative w-full max-w-6xl aspect-video bg-neutral-950 border-4 border-neutral-900 rounded-lg overflow-hidden shadow-2xl flex flex-col justify-between">
+        
+        <!-- CANVAS MAIN SCREEN -->
+        <canvas id="gameCanvas" width="1280" height="720" class="w-full h-full object-cover"></canvas>
+
+        <!-- TOP HUD -->
+        <div id="hud" class="absolute top-0 left-0 right-0 p-4 flex justify-between items-start pointer-events-none z-20">
+            <!-- Left HUD: Power info -->
+            <div class="bg-black/85 backdrop-blur-md p-3 rounded border border-red-900/60 shadow-lg">
+                <div class="text-2xl font-bold tracking-widest text-red-500">GÜÇ: <span id="power-text">100</span>%</div>
+                <div class="flex items-center gap-1 mt-1">
+                    <span class="text-sm text-neutral-400">TÜKETİM:</span>
+                    <div id="usage-bars" class="flex gap-1">
+                        <div class="w-3 h-5 bg-green-500 rounded-sm"></div>
+                        <div class="w-3 h-5 bg-neutral-800 rounded-sm"></div>
+                        <div class="w-3 h-5 bg-neutral-800 rounded-sm"></div>
+                        <div class="w-3 h-5 bg-neutral-800 rounded-sm"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right HUD: Clock & Night -->
+            <div class="bg-black/85 backdrop-blur-md p-3 rounded border border-red-900/60 text-right shadow-lg">
+                <div class="text-3xl font-bold tracking-widest text-amber-500"><span id="clock-text">12</span> AM</div>
+                <div class="text-sm text-red-700 tracking-wider font-bold">GECE 1 - KABUS</div>
+            </div>
+        </div>
+
+        <!-- OVERLAY UI: OFFICE CONTROLS -->
+        <div id="office-controls" class="absolute inset-y-0 inset-x-0 pointer-events-none flex justify-between p-4 z-10">
+            <!-- Left Side Control Console -->
+            <div class="flex flex-col justify-center gap-4 pointer-events-auto bg-black/50 backdrop-blur-sm p-2 rounded-r-lg border-r border-y border-red-900/40">
+                <button id="btn-left-door" class="w-16 h-20 bg-red-950 border-2 border-red-700 hover:bg-red-900 text-white font-bold rounded shadow-xl transition active:scale-95 flex flex-col items-center justify-center">
+                    <span class="text-xs text-red-300">SOL</span>
+                    <span class="text-xs">KAPI</span>
+                    <span id="txt-left-door" class="text-sm font-black text-red-400 mt-1">AÇIK</span>
+                </button>
+                <button id="btn-left-light" class="w-16 h-20 bg-amber-950 border-2 border-amber-700 hover:bg-amber-900 text-white font-bold rounded shadow-xl transition active:scale-95 flex flex-col items-center justify-center">
+                    <span class="text-xs text-amber-300">SOL</span>
+                    <span class="text-xs">IŞIK</span>
+                    <span id="txt-left-light" class="text-sm font-black text-amber-400 mt-1">KAPALI</span>
+                </button>
+            </div>
+
+            <!-- Right Side Control Console -->
+            <div class="flex flex-col justify-center gap-4 pointer-events-auto bg-black/50 backdrop-blur-sm p-2 rounded-l-lg border-l border-y border-red-900/40">
+                <button id="btn-right-door" class="w-16 h-20 bg-red-950 border-2 border-red-700 hover:bg-red-900 text-white font-bold rounded shadow-xl transition active:scale-95 flex flex-col items-center justify-center">
+                    <span class="text-xs text-red-300">SAĞ</span>
+                    <span class="text-xs">KAPI</span>
+                    <span id="txt-right-door" class="text-sm font-black text-red-400 mt-1">AÇIK</span>
+                </button>
+                <button id="btn-right-light" class="w-16 h-20 bg-amber-950 border-2 border-amber-700 hover:bg-amber-900 text-white font-bold rounded shadow-xl transition active:scale-95 flex flex-col items-center justify-center">
+                    <span class="text-xs text-amber-300">SAĞ</span>
+                    <span class="text-xs">IŞIK</span>
+                    <span id="txt-right-light" class="text-sm font-black text-amber-400 mt-1">KAPALI</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- OVERLAY UI: CAMERA MONITOR SYSTEM -->
+        <div id="camera-overlay" class="absolute inset-0 bg-black/40 hidden z-20 pointer-events-none p-4 flex flex-col justify-between">
+            <div class="self-end bg-black/90 backdrop-blur border border-red-900 p-4 rounded-lg shadow-2xl pointer-events-auto w-96">
+                <div class="text-xl font-bold text-red-500 mb-2 border-b border-red-950 pb-1 flex justify-between items-center">
+                    <span id="cam-name-display">CAM 1 - Sahne</span>
+                    <span class="w-3 h-3 rounded-full bg-red-600 animate-ping"></span>
+                </div>
+                
+                <!-- VISUAL MAP CONTAINER -->
+                <div id="camera-minimap" class="relative w-full h-36 bg-neutral-900/90 border border-red-950 rounded mb-3 flex items-center justify-center overflow-hidden">
+                    <!-- Map Floorplan SVG / Elements -->
+                    <div class="absolute inset-2 border border-neutral-700/50 rounded pointer-events-none flex flex-col justify-between p-1">
+                        <div class="text-[10px] text-neutral-500 tracking-widest font-bold">GÜVENLİK HARİTASI (CCTV)</div>
+                    </div>
+
+                    <!-- CAM 1 (Sahne - Üst Orta) -->
+                    <button class="cam-map-node absolute top-4 left-1/2 -translate-x-1/2 w-12 h-8 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-[11px] font-bold text-neutral-300 rounded flex flex-col items-center justify-center transition" data-cam="1" style="transform: translateX(-50%);">
+                        <span>CAM 1</span>
+                    </button>
+
+                    <!-- CAM 2 (Yemek - Orta) -->
+                    <button class="cam-map-node absolute top-14 left-1/2 -translate-x-1/2 w-12 h-8 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-[11px] font-bold text-neutral-300 rounded flex flex-col items-center justify-center transition" data-cam="2" style="transform: translateX(-50%);">
+                        <span>CAM 2</span>
+                    </button>
+
+                    <!-- CAM 3 (Korsan - Sol Üst) -->
+                    <button class="cam-map-node absolute top-8 left-6 w-12 h-8 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-[11px] font-bold text-neutral-300 rounded flex flex-col items-center justify-center transition" data-cam="3">
+                        <span>CAM 3</span>
+                    </button>
+
+                    <!-- CAM 4 (Sol Koridor - Sol Alt) -->
+                    <button class="cam-map-node absolute bottom-3 left-6 w-12 h-8 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-[11px] font-bold text-neutral-300 rounded flex flex-col items-center justify-center transition" data-cam="4">
+                        <span>CAM 4</span>
+                    </button>
+
+                    <!-- CAM 5 (Sağ Koridor - Sağ Alt) -->
+                    <button class="cam-map-node absolute bottom-3 right-6 w-12 h-8 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-[11px] font-bold text-neutral-300 rounded flex flex-col items-center justify-center transition" data-cam="5">
+                        <span>CAM 5</span>
+                    </button>
+
+                    <!-- CAM 6 (Mutfak - Sağ Üst) -->
+                    <button class="cam-map-node absolute top-8 right-6 w-12 h-8 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-[11px] font-bold text-neutral-300 rounded flex flex-col items-center justify-center transition" data-cam="6">
+                        <span>CAM 6</span>
+                    </button>
+
+                    <!-- Office Icon Indicator -->
+                    <div class="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] text-red-500 font-bold tracking-wider bg-black/60 px-2 py-0.5 rounded border border-red-900/40">
+                        [ OFİS ]
+                    </div>
+                </div>
+
+                <!-- Camera List Buttons -->
+                <div class="grid grid-cols-2 gap-2 mb-2">
+                    <button class="cam-btn bg-red-950 border-2 border-red-600 text-white p-2 rounded text-sm font-bold transition" data-cam="1">CAM 1: Sahne</button>
+                    <button class="cam-btn bg-neutral-900 border border-neutral-700 text-neutral-300 p-2 rounded text-sm font-bold hover:bg-neutral-800 transition" data-cam="2">CAM 2: Yemek</button>
+                    <button class="cam-btn bg-neutral-900 border border-neutral-700 text-neutral-300 p-2 rounded text-sm font-bold hover:bg-neutral-800 transition" data-cam="3">CAM 3: Korsan</button>
+                    <button class="cam-btn bg-neutral-900 border border-neutral-700 text-neutral-300 p-2 rounded text-sm font-bold hover:bg-neutral-800 transition" data-cam="4">CAM 4: Sol Kor.</button>
+                    <button class="cam-btn bg-neutral-900 border border-neutral-700 text-neutral-300 p-2 rounded text-sm font-bold hover:bg-neutral-800 transition" data-cam="5">CAM 5: Sağ Kor.</button>
+                    <button class="cam-btn bg-neutral-900 border border-neutral-700 text-neutral-300 p-2 rounded text-sm font-bold hover:bg-neutral-800 transition" data-cam="6">CAM 6: Mutfak</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM CONTROL BAR -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex gap-3">
+            <button id="btn-toggle-cam" class="bg-neutral-900 hover:bg-red-950 text-neutral-200 border-2 border-red-900 px-6 py-2 rounded-lg text-lg font-bold shadow-xl transition active:scale-95 flex items-center gap-2">
+                <span>📹</span> MONİTÖR
+            </button>
+            <button id="btn-toggle-settings" class="bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-2 border-neutral-700 px-4 py-2 rounded-lg text-lg font-bold shadow-xl transition active:scale-95 flex items-center gap-1">
+                <span>⚙️</span> AYARLAR
             </button>
         </div>
     </div>
 
-    <!-- LAUNCHER CONTAINER -->
-    <div id="game-launcher" class="relative w-full max-w-4xl aspect-video bg-neutral-900 border-4 border-neutral-800 rounded-lg overflow-hidden shadow-2xl flex flex-col items-center justify-center p-8 text-center hidden">
-        
-        <!-- Background Ambient Glow -->
-        <div class="absolute inset-0 bg-radial from-red-950/20 via-black to-black pointer-events-none"></div>
+    <!-- SETTINGS MODAL OVERLAY -->
+    <div id="settings-modal" class="absolute inset-0 bg-black/95 z-40 hidden flex-col items-center justify-center p-6 text-center backdrop-blur-md">
+        <div class="bg-neutral-950 border-2 border-red-700 p-6 rounded-xl max-w-md w-full shadow-2xl text-left">
+            <h2 class="text-3xl font-bold text-red-600 mb-6 border-b border-neutral-800 pb-2 text-center tracking-widest font-creep">KABUS AYARLARI</h2>
+            
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-lg font-bold text-neutral-200">BASS / KORKU SESİ (%100 - %1000)</label>
+                    <span id="lbl-volume" class="text-red-500 font-bold text-lg">500%</span>
+                </div>
+                <input type="range" id="slider-volume" min="1" max="10" step="0.5" value="5" class="w-full accent-red-600 bg-neutral-800 cursor-pointer">
+            </div>
 
-        <!-- Title Header -->
-        <h1 class="text-6xl font-extrabold text-red-600 tracking-wider mb-2 animate-pulse z-10 glitch-hover">
-            FIVE NIGHTS ARCADE
-        </h1>
-        <p class="text-xl text-neutral-400 mb-10 max-w-lg z-10">
-            Oynamak istediğiniz vardiya modülünü veya oyun sistemini aşağıdan seçin:
-        </p>
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-1">
+                    <label class="text-lg font-bold text-neutral-200">KORKUTUCULUK ŞİDDETİ</label>
+                    <span id="lbl-intensity" class="text-red-500 font-bold text-lg">MAKSİMUM</span>
+                </div>
+                <select id="select-intensity" class="w-full bg-neutral-900 border border-neutral-700 text-white rounded p-2 text-lg focus:outline-none focus:border-red-500">
+                    <option value="1">Düşük (Sakin)</option>
+                    <option value="2">Orta (Standart)</option>
+                    <option value="3" selected>Maksimum Kabus (Aşırı Titreşim + Kanlı Flaş)</option>
+                </select>
+            </div>
 
-        <!-- Game Selection Buttons -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl z-10">
-            <!-- Klasik (data_fnaf1 klasöründen çeker) -->
-            <a href="data_fnaf1/oyun1.html" class="group bg-neutral-950/80 hover:bg-red-950/40 border-2 border-neutral-700 hover:border-red-600 p-6 rounded-xl shadow-xl transition transform hover:scale-105 active:scale-95 flex flex-col items-center">
-                <span class="text-4xl mb-2">🔦</span>
-                <h2 class="text-3xl font-bold text-neutral-200 group-hover:text-red-400 transition">OYUN 1</h2>
-                <p class="text-sm text-neutral-400 mt-2">korkutuculuk daha çok!</p>
-            </a>
-        </div>
-
-        <!-- Footer Info -->
-        <div class="absolute bottom-4 text-xs text-neutral-600 z-10">
-            NW.js / HTML5 Security Engine Ready • v2.4 (data_fnaf1)
+            <div class="flex justify-end mt-8">
+                <button id="btn-close-settings" class="bg-red-800 hover:bg-red-700 text-white font-bold px-6 py-2 rounded transition">
+                    KAYDET VE KAPAT
+                </button>
+            </div>
         </div>
     </div>
 
+    <!-- START SCREEN OVERLAY -->
+    <div id="start-screen" class="absolute inset-0 bg-black/95 z-50 flex flex-col items-center justify-center p-6 text-center">
+        <h1 class="text-7xl font-extrabold text-red-600 tracking-wider mb-2 font-creep animate-pulse drop-shadow-[0_5px_5px_rgba(255,0,0,0.8)]">FIVE NIGHTS AT NIGHTSHIFT</h1>
+        <p class="text-xl text-neutral-400 mb-8 max-w-md tracking-widest">Karanlıkta yalnız değilsin. Kapıları kilitle, ışığı tut, delirme!</p>
+        <button id="btn-start-game" class="bg-red-900 hover:bg-red-700 text-white font-bold text-3xl px-12 py-4 rounded-lg shadow-2xl border-2 border-red-500 transition transform hover:scale-105 active:scale-95 font-creep">
+            KABUSU BAŞLAT
+        </button>
+    </div>
+
+    <!-- END SCREEN OVERLAY -->
+    <div id="end-screen" class="absolute inset-0 bg-black/95 z-50 hidden flex-col items-center justify-center p-6 text-center">
+        <h2 id="end-title" class="text-7xl font-bold text-red-600 mb-4 tracking-widest font-creep">YAKALANDIN</h2>
+        <p id="end-desc" class="text-2xl text-neutral-400 mb-8 max-w-md">Karanlık seni yuttu...</p>
+        <button id="btn-restart-game" class="bg-red-950 hover:bg-red-800 text-white font-bold text-2xl px-10 py-3 rounded-lg border border-red-700 transition font-creep">
+            TEKRAR DENE
+        </button>
+    </div>
+
+    <!-- JUMPSCARE CANVAS OVERLAY -->
+    <div id="jumpscare-overlay" class="fixed inset-0 bg-black z-50 hidden pointer-events-none">
+        <canvas id="jumpscareCanvas" class="w-full h-full"></canvas>
+    </div>
+
     <script>
-        function startGame() {
-            document.getElementById('warning-screen').classList.add('hidden');
-            document.getElementById('game-launcher').classList.remove('hidden');
+        // --- HORROR SYNTHESIZER & AUDIO SYSTEM (Web Audio API) ---
+        class SoundSystem {
+            constructor() {
+                this.ctx = null;
+                this.bassVolumeMultiplier = 5.0;
+                this.heartbeatTimer = null;
+                this.ambientTimer = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                this.startAmbientHorrorSounds();
+            }
+
+            playClick() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.05);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.05);
+            }
+
+            playDoor() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(80, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(20, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.6, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+
+            playLight() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(60, this.ctx.currentTime);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            }
+
+            playStatic(duration = 0.15) {
+                if (!this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * 0.8;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                noise.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+
+            // Synthesizes a realistic double-thump Heartbeat (lub-dub)
+            playHeartbeatDoubleThump(intensity = 1.0) {
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+
+                // First Thump (Lub)
+                const osc1 = this.ctx.createOscillator();
+                const gain1 = this.ctx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(75, t);
+                osc1.frequency.exponentialRampToValueAtTime(25, t + 0.12);
+
+                gain1.gain.setValueAtTime(0.8 * intensity, t);
+                gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+
+                osc1.connect(gain1);
+                gain1.connect(this.ctx.destination);
+                osc1.start(t);
+                osc1.stop(t + 0.12);
+
+                // Second Thump (Dub) - slightly higher pitch, 140ms delay
+                const t2 = t + 0.14;
+                const osc2 = this.ctx.createOscillator();
+                const gain2 = this.ctx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(85, t2);
+                osc2.frequency.exponentialRampToValueAtTime(30, t2 + 0.1);
+
+                gain2.gain.setValueAtTime(0.6 * intensity, t2);
+                gain2.gain.exponentialRampToValueAtTime(0.001, t2 + 0.1);
+
+                osc2.connect(gain2);
+                gain2.connect(this.ctx.destination);
+                osc2.start(t2);
+                osc2.stop(t2 + 0.1);
+            }
+
+            // Random eerie background sounds (whispers, metal clangs, footsteps)
+            startAmbientHorrorSounds() {
+                if (this.ambientTimer) clearInterval(this.ambientTimer);
+                this.ambientTimer = setInterval(() => {
+                    if (currentState !== GAME_STATES.PLAYING) return;
+                    if (Math.random() < 0.4) {
+                        const type = Math.floor(Math.random() * 3);
+                        if (type === 0) this.playCreepyClang();
+                        else if (type === 1) this.playWhisper();
+                        else this.playFootstep();
+                    }
+                }, 4000);
+            }
+
+            playCreepyClang() {
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(140 + Math.random() * 80, t);
+                osc.frequency.exponentialRampToValueAtTime(30, t + 1.2);
+                gain.gain.setValueAtTime(0.25, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 1.2);
+            }
+
+            playWhisper() {
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.8;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1);
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(800 + Math.random() * 600, t);
+                filter.Q.setValueAtTime(5, t);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.08, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(t);
+                noise.stop(t + 0.8);
+            }
+
+            playFootstep() {
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(80, t);
+                osc.frequency.exponentialRampToValueAtTime(20, t + 0.1);
+                gain.gain.setValueAtTime(0.3, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.1);
+            }
+
+            // High-volume, rapid heavy footstep synthesis spanning 3 seconds for Foxy
+            playFoxyRun() {
+                if (!this.ctx) return;
+                const startTime = this.ctx.currentTime;
+                const totalDuration = 3.0; // Exactly 3 seconds
+                const stepsCount = 15; // 15 fast footsteps
+                const interval = totalDuration / stepsCount;
+
+                for (let i = 0; i < stepsCount; i++) {
+                    const stepTime = startTime + i * interval;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    
+                    osc.type = 'sawtooth';
+                    // Pitch shifts up and volume gets louder as Foxy gets closer
+                    const baseFreq = 90 + (i * 8);
+                    osc.frequency.setValueAtTime(baseFreq, stepTime);
+                    osc.frequency.exponentialRampToValueAtTime(20, stepTime + 0.1);
+
+                    const volume = Math.min(1.0, 0.4 + (i * 0.05)) * (this.bassVolumeMultiplier / 5.0);
+                    gain.gain.setValueAtTime(volume, stepTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, stepTime + 0.1);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(stepTime);
+                    osc.stop(stepTime + 0.1);
+                }
+            }
+
+            // Extreme nightmare jumpscare screech synth
+            playJumpscare() {
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+
+                const masterGain = this.ctx.createGain();
+                masterGain.gain.setValueAtTime(this.bassVolumeMultiplier * 1.5, t);
+
+                // Sub Bass Slam
+                const subOsc = this.ctx.createOscillator();
+                subOsc.type = 'sawtooth';
+                subOsc.frequency.setValueAtTime(300, t);
+                subOsc.frequency.exponentialRampToValueAtTime(20, t + 1.5);
+
+                // Chaotic Dual Screech Oscillators
+                const screech1 = this.ctx.createOscillator();
+                const screech2 = this.ctx.createOscillator();
+                screech1.type = 'sawtooth';
+                screech2.type = 'square';
+
+                screech1.frequency.setValueAtTime(400, t);
+                screech1.frequency.linearRampToValueAtTime(3500, t + 0.08);
+                screech1.frequency.linearRampToValueAtTime(200, t + 1.5);
+
+                screech2.frequency.setValueAtTime(300, t);
+                screech2.frequency.linearRampToValueAtTime(2800, t + 0.06);
+                screech2.frequency.linearRampToValueAtTime(150, t + 1.5);
+
+                // Harsh White Noise Layer
+                const bufferSize = this.ctx.sampleRate * 1.5;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const noiseData = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    noiseData[i] = (Math.random() * 2 - 1);
+                }
+                const noiseNode = this.ctx.createBufferSource();
+                noiseNode.buffer = buffer;
+
+                const noiseGain = this.ctx.createGain();
+                noiseGain.gain.setValueAtTime(5.0, t);
+                noiseGain.gain.exponentialRampToValueAtTime(0.01, t + 1.5);
+
+                const oscGain = this.ctx.createGain();
+                oscGain.gain.setValueAtTime(5.0, t);
+                oscGain.gain.exponentialRampToValueAtTime(0.01, t + 1.5);
+
+                subOsc.connect(masterGain);
+                screech1.connect(oscGain);
+                screech2.connect(oscGain);
+                noiseNode.connect(noiseGain);
+
+                oscGain.connect(masterGain);
+                noiseGain.connect(masterGain);
+                masterGain.connect(this.ctx.destination);
+
+                subOsc.start(t);
+                screech1.start(t);
+                screech2.start(t);
+                noiseNode.start(t);
+
+                subOsc.stop(t + 1.5);
+                screech1.stop(t + 1.5);
+                screech2.stop(t + 1.5);
+                noiseNode.stop(t + 1.5);
+            }
+
+            playWin() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(261.63, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(329.63, this.ctx.currentTime + 0.2);
+                osc.frequency.setValueAtTime(392.00, this.ctx.currentTime + 0.4);
+                osc.frequency.setValueAtTime(523.25, this.ctx.currentTime + 0.6);
+
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 1.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 1.2);
+            }
         }
+
+        const sounds = new SoundSystem();
+
+        // --- GAME STATE & CONSTANTS ---
+        const GAME_STATES = { MENU: 0, PLAYING: 1, GAMEOVER: 2, WIN: 3 };
+        let currentState = GAME_STATES.MENU;
+
+        let canvas = document.getElementById('gameCanvas');
+        let ctx = canvas.getContext('2d');
+
+        let leftDoor = false;
+        let rightDoor = false;
+        let leftLight = false;
+        let rightLight = false;
+        let camOpen = false;
+        let currentCam = 1;
+
+        let power = 100;
+        let powerUsage = 1;
+        let timeHour = 0;
+        let secondTimer = 0;
+        const SECONDS_PER_HOUR = 30;
+
+        // Heartbeat state
+        let heartbeatInterval = 1000;
+        let lastHeartbeat = 0;
+
+        const animatronics = {
+            beary: { name: 'Beary', location: 1, timer: 0, interval: 11, attackStage: 0 },
+            bunny: { name: 'Bunny', location: 1, timer: 0, interval: 7, attackStage: 0 },
+            fox: { name: 'Fox', location: 3, timer: 0, interval: 9, state: 0 }
+        };
+
+        const camNames = {
+            1: "CAM 1 - Sahne",
+            2: "CAM 2 - Yemek Hall",
+            3: "CAM 3 - Korsan Koyu",
+            4: "CAM 4 - Sol Koridor",
+            5: "CAM 5 - Sağ Koridor",
+            6: "CAM 6 - Mutfak"
+        };
+
+        let lastTime = 0;
+        let jumpscareAnimId = null;
+        let jumpscareIntensity = 3;
+
+        // UI DOM Elements
+        const btnLeftDoor = document.getElementById('btn-left-door');
+        const btnLeftLight = document.getElementById('btn-left-light');
+        const btnRightDoor = document.getElementById('btn-right-door');
+        const btnRightLight = document.getElementById('btn-right-light');
+        const btnToggleCam = document.getElementById('btn-toggle-cam');
+        const camOverlay = document.getElementById('camera-overlay');
+        const txtLeftDoor = document.getElementById('txt-left-door');
+        const txtLeftLight = document.getElementById('txt-left-light');
+        const txtRightDoor = document.getElementById('txt-right-door');
+        const txtRightLight = document.getElementById('txt-right-light');
+        const powerText = document.getElementById('power-text');
+        const clockText = document.getElementById('clock-text');
+        const usageBarsContainer = document.getElementById('usage-bars');
+        const camNameDisplay = document.getElementById('cam-name-display');
+        const gameContainer = document.getElementById('game-container');
+
+        // Settings Elements
+        const btnToggleSettings = document.getElementById('btn-toggle-settings');
+        const btnCloseSettings = document.getElementById('btn-close-settings');
+        const settingsModal = document.getElementById('settings-modal');
+        const sliderVolume = document.getElementById('slider-volume');
+        const lblVolume = document.getElementById('lbl-volume');
+        const selectIntensity = document.getElementById('select-intensity');
+        const lblIntensity = document.getElementById('lbl-intensity');
+
+        btnToggleSettings.addEventListener('click', () => {
+            sounds.playClick();
+            settingsModal.classList.remove('hidden');
+            settingsModal.classList.add('flex');
+        });
+
+        btnCloseSettings.addEventListener('click', () => {
+            sounds.playClick();
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        });
+
+        sliderVolume.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            sounds.bassVolumeMultiplier = val;
+            lblVolume.innerText = `${Math.round(val * 100)}%`;
+        });
+
+        selectIntensity.addEventListener('change', (e) => {
+            jumpscareIntensity = parseInt(e.target.value);
+            lblIntensity.innerText = jumpscareIntensity === 1 ? 'DÜŞÜK' : jumpscareIntensity === 2 ? 'ORTA' : 'MAKSİMUM';
+        });
+
+        btnLeftDoor.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            leftDoor = !leftDoor;
+            txtLeftDoor.innerText = leftDoor ? "KAPALI" : "AÇIK";
+            btnLeftDoor.classList.toggle('bg-red-800', leftDoor);
+            sounds.playDoor();
+            updatePowerUsage();
+        });
+
+        btnRightDoor.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            rightDoor = !rightDoor;
+            txtRightDoor.innerText = rightDoor ? "KAPALI" : "AÇIK";
+            btnRightDoor.classList.toggle('bg-red-800', rightDoor);
+            sounds.playDoor();
+            updatePowerUsage();
+        });
+
+        btnLeftLight.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            leftLight = !leftLight;
+            txtLeftLight.innerText = leftLight ? "AÇIK" : "KAPALI";
+            btnLeftLight.classList.toggle('bg-amber-600', leftLight);
+            sounds.playLight();
+            updatePowerUsage();
+        });
+
+        btnRightLight.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            rightLight = !rightLight;
+            txtRightLight.innerText = rightLight ? "AÇIK" : "KAPALI";
+            btnRightLight.classList.toggle('bg-amber-600', rightLight);
+            sounds.playLight();
+            updatePowerUsage();
+        });
+
+        btnToggleCam.addEventListener('click', () => {
+            if (power <= 0) return;
+            camOpen = !camOpen;
+            camOverlay.classList.toggle('hidden', !camOpen);
+            sounds.playStatic(0.15);
+            updatePowerUsage();
+        });
+
+        // Unified Camera Switch Handler for both List and Map Nodes
+        function switchCamera(camId) {
+            if (currentCam !== camId) {
+                currentCam = camId;
+                sounds.playStatic(0.12);
+                camNameDisplay.innerText = camNames[camId];
+
+                // Update List Buttons UI
+                document.querySelectorAll('.cam-btn').forEach(b => {
+                    const bCam = parseInt(b.dataset.cam);
+                    if (bCam === camId) {
+                        b.classList.remove('bg-neutral-900', 'border-neutral-700', 'text-neutral-300');
+                        b.classList.add('bg-red-950', 'border-2', 'border-red-600', 'text-white');
+                    } else {
+                        b.classList.remove('bg-red-950', 'border-2', 'border-red-600', 'text-white');
+                        b.classList.add('bg-neutral-900', 'border', 'border-neutral-700', 'text-neutral-300');
+                    }
+                });
+
+                // Update Mini-Map Nodes UI
+                document.querySelectorAll('.cam-map-node').forEach(node => {
+                    const nCam = parseInt(node.dataset.cam);
+                    if (nCam === camId) {
+                        node.classList.remove('bg-neutral-800', 'border-neutral-600', 'text-neutral-300');
+                        node.classList.add('bg-red-900', 'border-2', 'border-red-500', 'text-white', 'scale-105', 'shadow-lg');
+                    } else {
+                        node.classList.remove('bg-red-900', 'border-2', 'border-red-500', 'text-white', 'scale-105', 'shadow-lg');
+                        node.classList.add('bg-neutral-800', 'border', 'border-neutral-600', 'text-neutral-300');
+                    }
+                });
+            }
+        }
+
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                switchCamera(parseInt(e.currentTarget.dataset.cam));
+            });
+        });
+
+        document.querySelectorAll('.cam-map-node').forEach(node => {
+            node.addEventListener('click', (e) => {
+                switchCamera(parseInt(e.currentTarget.dataset.cam));
+            });
+        });
+
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+            sounds.init();
+            sounds.playClick();
+            document.getElementById('start-screen').classList.add('hidden');
+            resetGame();
+            currentState = GAME_STATES.PLAYING;
+        });
+
+        document.getElementById('btn-restart-game').addEventListener('click', () => {
+            sounds.playClick();
+            document.getElementById('end-screen').classList.add('hidden');
+            resetGame();
+            currentState = GAME_STATES.PLAYING;
+        });
+
+        function updatePowerUsage() {
+            powerUsage = 1;
+            if (leftDoor) powerUsage++;
+            if (rightDoor) powerUsage++;
+            if (leftLight) powerUsage++;
+            if (rightLight) powerUsage++;
+            if (camOpen) powerUsage++;
+
+            const bars = usageBarsContainer.children;
+            for (let i = 0; i < 4; i++) {
+                if (i < powerUsage) {
+                    bars[i].className = "w-3 h-5 rounded-sm " + (powerUsage > 3 ? "bg-red-600 animate-pulse" : powerUsage > 2 ? "bg-yellow-500" : "bg-green-500");
+                } else {
+                    bars[i].className = "w-3 h-5 bg-neutral-800 rounded-sm";
+                }
+            }
+        }
+
+        function resetGame() {
+            power = 100;
+            timeHour = 0;
+            secondTimer = 0;
+            leftDoor = false;
+            rightDoor = false;
+            leftLight = false;
+            rightLight = false;
+            camOpen = false;
+            currentCam = 1;
+
+            txtLeftDoor.innerText = "AÇIK";
+            txtRightDoor.innerText = "AÇIK";
+            txtLeftLight.innerText = "KAPALI";
+            txtRightLight.innerText = "KAPALI";
+            btnLeftDoor.classList.remove('bg-red-800');
+            btnRightDoor.classList.remove('bg-red-800');
+            btnLeftLight.classList.remove('bg-amber-600');
+            btnRightLight.classList.remove('bg-amber-600');
+            camOverlay.classList.add('hidden');
+            gameContainer.classList.remove('danger-pulse');
+
+            animatronics.beary = { name: 'Beary', location: 1, timer: 0, interval: 11, attackStage: 0 };
+            animatronics.bunny = { name: 'Bunny', location: 1, timer: 0, interval: 7, attackStage: 0 };
+            animatronics.fox = { name: 'Fox', location: 3, timer: 0, interval: 9, state: 0 };
+
+            updatePowerUsage();
+        }
+
+        function updateAI(dt) {
+            animatronics.beary.timer += dt;
+            if (animatronics.beary.timer >= animatronics.beary.interval) {
+                animatronics.beary.timer = 0;
+                moveBeary();
+            }
+
+            animatronics.bunny.timer += dt;
+            if (animatronics.bunny.timer >= animatronics.bunny.interval) {
+                animatronics.bunny.timer = 0;
+                moveBunny();
+            }
+
+            animatronics.fox.timer += dt;
+            if (animatronics.fox.timer >= animatronics.fox.interval) {
+                animatronics.fox.timer = 0;
+                updateFox();
+            }
+        }
+
+        function moveBeary() {
+            const loc = animatronics.beary.location;
+            if (loc === 1) animatronics.beary.location = 2;
+            else if (loc === 2) animatronics.beary.location = 4;
+            else if (loc === 4) {
+                if (leftDoor) {
+                    animatronics.beary.location = 2;
+                    sounds.playFootstep();
+                } else {
+                    triggerJumpscare('Beary');
+                }
+            }
+        }
+
+        function moveBunny() {
+            const loc = animatronics.bunny.location;
+            if (loc === 1) animatronics.bunny.location = 5;
+            else if (loc === 5) {
+                if (rightDoor) {
+                    animatronics.bunny.location = 1;
+                    sounds.playFootstep();
+                } else {
+                    triggerJumpscare('Bunny');
+                }
+            }
+        }
+
+        function updateFox() {
+            if (camOpen && currentCam === 3) return;
+
+            if (animatronics.fox.state < 2) {
+                animatronics.fox.state++;
+            } else if (animatronics.fox.state === 2) {
+                animatronics.fox.state = 3; // Running state
+                sounds.playFoxyRun(); // High volume fast footsteps over 3 seconds
+
+                // 3-second strict reaction window
+                setTimeout(() => {
+                    if (currentState !== GAME_STATES.PLAYING) return;
+
+                    if (leftDoor) {
+                        sounds.playDoor();
+                        animatronics.fox.state = 0;
+                        power = Math.max(0, power - 5);
+                    } else {
+                        triggerJumpscare('Fox');
+                    }
+                }, 3000);
+            }
+        }
+
+        // Dynamic Heartbeat System
+        function updateHeartbeat(now) {
+            if (power <= 0) return; // Stop regular heartbeat when power is out
+
+            const foxySprinting = (animatronics.fox.state === 3 && !leftDoor);
+            const bearAtDoor = (animatronics.beary.location === 4 && !leftDoor);
+            const bunnyAtDoor = (animatronics.bunny.location === 5 && !rightDoor);
+            const lowPower = power < 20;
+
+            if (foxySprinting || bearAtDoor || bunnyAtDoor || lowPower) {
+                gameContainer.classList.add('danger-pulse');
+                
+                if (foxySprinting || bearAtDoor || bunnyAtDoor) {
+                    heartbeatInterval = 380;
+                } else {
+                    heartbeatInterval = 650;
+                }
+
+                if (now - lastHeartbeat > heartbeatInterval) {
+                    const intensity = (foxySprinting || bearAtDoor || bunnyAtDoor) ? 1.0 : 0.6;
+                    sounds.playHeartbeatDoubleThump(intensity);
+                    lastHeartbeat = now;
+                }
+            } else {
+                gameContainer.classList.remove('danger-pulse');
+            }
+        }
+
+        // Creepy Music Box Melody for Power Outage
+        function playMusicBoxMelody(callback) {
+            if (!sounds.ctx) return;
+            const t = sounds.ctx.currentTime;
+            // Simple lullaby notes (MIDI-like frequencies)
+            const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 261.63, 196.00];
+            const noteDuration = 0.4;
+
+            notes.forEach((freq, idx) => {
+                const noteTime = t + (idx * noteDuration);
+                const osc = sounds.ctx.createOscillator();
+                const gain = sounds.ctx.createGain();
+
+                osc.type = 'sine'; // Music box sine tone
+                osc.frequency.setValueAtTime(freq, noteTime);
+
+                gain.gain.setValueAtTime(0.3, noteTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, noteTime + noteDuration - 0.05);
+
+                osc.connect(gain);
+                gain.connect(sounds.ctx.destination);
+
+                osc.start(noteTime);
+                osc.stop(noteTime + noteDuration);
+            });
+
+            // Execute callback after melody finishes (~3.2 seconds)
+            setTimeout(callback, notes.length * noteDuration * 1000);
+        }
+
+        // Terrifying grotesque jumpscare overhaul
+        function triggerJumpscare(animatronicName) {
+            if (currentState !== GAME_STATES.PLAYING) return;
+            currentState = GAME_STATES.GAMEOVER;
+            sounds.playJumpscare();
+
+            if (jumpscareIntensity >= 2) {
+                gameContainer.classList.add('shake-intense');
+            }
+
+            const jsOverlay = document.getElementById('jumpscare-overlay');
+            const jsCanvas = document.getElementById('jumpscareCanvas');
+            const jsCtx = jsCanvas.getContext('2d');
+            jsOverlay.classList.remove('hidden');
+
+            jsCanvas.width = window.innerWidth;
+            jsCanvas.height = window.innerHeight;
+
+            let frame = 0;
+            const maxFrames = jumpscareIntensity === 1 ? 30 : 60;
+
+            function drawJumpscare() {
+                if (frame > maxFrames) {
+                    cancelAnimationFrame(jumpscareAnimId);
+                    gameContainer.classList.remove('shake-intense');
+                    jsOverlay.classList.add('hidden');
+                    showEndScreen(false, `${animatronicName.toUpperCase()} KARANLIKTA SENİ YUTTU!`);
+                    return;
+                }
+
+                // Chaotic Flashing Background
+                if (jumpscareIntensity === 3) {
+                    jsCtx.fillStyle = frame % 2 === 0 ? (frame % 4 === 0 ? '#ff0000' : '#1a0000') : '#000000';
+                } else if (jumpscareIntensity === 2) {
+                    jsCtx.fillStyle = frame % 3 === 0 ? '#400' : '#000';
+                } else {
+                    jsCtx.fillStyle = '#050000';
+                }
+                jsCtx.fillRect(0, 0, jsCanvas.width, jsCanvas.height);
+
+                // Red static horror lines
+                if (jumpscareIntensity >= 2) {
+                    jsCtx.fillStyle = 'rgba(255, 0, 0, 0.35)';
+                    for (let i = 0; i < 5; i++) {
+                        jsCtx.fillRect(0, Math.random() * jsCanvas.height, jsCanvas.width, Math.random() * 20);
+                    }
+                }
+
+                // Screen shake math
+                const shakeOffset = jumpscareIntensity === 3 ? 60 : jumpscareIntensity === 2 ? 25 : 5;
+                const cx = jsCanvas.width / 2 + (Math.random() * shakeOffset - shakeOffset / 2);
+                const cy = jsCanvas.height / 2 + (Math.random() * shakeOffset - shakeOffset / 2);
+                const scale = 1.2 + (frame / 10);
+
+                jsCtx.save();
+                jsCtx.translate(cx, cy);
+                jsCtx.scale(scale, scale);
+
+                // Base Skull/Monster Head Shape
+                jsCtx.fillStyle = animatronicName === 'Beary' ? '#24140a' : animatronicName === 'Bunny' ? '#140c24' : '#3b0606';
+                jsCtx.beginPath();
+                jsCtx.ellipse(0, 0, 140, 160, 0, 0, Math.PI * 2);
+                jsCtx.fill();
+
+                // Rotting skin texture / dark veins
+                jsCtx.strokeStyle = '#600';
+                jsCtx.lineWidth = 4;
+                jsCtx.beginPath();
+                jsCtx.moveTo(-60, -40); jsCtx.lineTo(-20, 20);
+                jsCtx.moveTo(40, -60); jsCtx.lineTo(10, 40);
+                jsCtx.stroke();
+
+                // Deep Hollow Eye Sockets
+                jsCtx.fillStyle = '#000000';
+                jsCtx.beginPath();
+                jsCtx.ellipse(-50, -35, 40, 45, 0, 0, Math.PI * 2);
+                jsCtx.ellipse(50, -35, 40, 45, 0, 0, Math.PI * 2);
+                jsCtx.fill();
+
+                // Terrifying Glowing Pupils with Random Jitter
+                const eyeColor = frame % 2 === 0 ? '#ff0000' : '#ffff00';
+                jsCtx.fillStyle = eyeColor;
+                jsCtx.beginPath();
+                jsCtx.arc(-50 + (Math.random() * 16 - 8), -35 + (Math.random() * 16 - 8), 14, 0, Math.PI * 2);
+                jsCtx.arc(50 + (Math.random() * 16 - 8), -35 + (Math.random() * 16 - 8), 14, 0, Math.PI * 2);
+                jsCtx.fill();
+
+                // Glowing Pinpoint Center
+                jsCtx.fillStyle = '#ffffff';
+                jsCtx.beginPath();
+                jsCtx.arc(-50, -35, 4, 0, Math.PI * 2);
+                jsCtx.arc(50, -35, 4, 0, Math.PI * 2);
+                jsCtx.fill();
+
+                // Monster Jaw & Razor Teeth Gap
+                jsCtx.fillStyle = '#050000';
+                jsCtx.beginPath();
+                jsCtx.ellipse(0, 60, 95, 65, 0, 0, Math.PI * 2);
+                jsCtx.fill();
+
+                // Sharp Jagged Teeth
+                jsCtx.fillStyle = '#e2e8f0';
+                for (let i = -85; i <= 85; i += 12) {
+                    const toothHeight = 25 + Math.random() * 15;
+                    // Upper teeth
+                    jsCtx.beginPath();
+                    jsCtx.moveTo(i, 10);
+                    jsCtx.lineTo(i + 6, 10 + toothHeight);
+                    jsCtx.lineTo(i + 12, 10);
+                    jsCtx.fill();
+
+                    // Lower teeth
+                    jsCtx.beginPath();
+                    jsCtx.moveTo(i, 110);
+                    jsCtx.lineTo(i + 6, 110 - toothHeight);
+                    jsCtx.lineTo(i + 12, 110);
+                    jsCtx.fill();
+                }
+
+                // Dripping Blood Lines
+                jsCtx.fillStyle = '#990000';
+                jsCtx.fillRect(-40, 10, 8, 35);
+                jsCtx.fillRect(25, 10, 6, 45);
+                jsCtx.fillRect(-10, 80, 5, 25);
+
+                jsCtx.restore();
+
+                frame++;
+                jumpscareAnimId = requestAnimationFrame(drawJumpscare);
+            }
+
+            drawJumpscare();
+        }
+
+        function showEndScreen(isWin, message) {
+            const endScreen = document.getElementById('end-screen');
+            const endTitle = document.getElementById('end-title');
+            const endDesc = document.getElementById('end-desc');
+
+            if (isWin) {
+                endTitle.innerText = "SAAT 06:00 - HAYATTASIN!";
+                endTitle.className = "text-6xl font-bold text-amber-500 mb-4 tracking-widest font-creep animate-bounce";
+                endDesc.innerText = "Şimdilik kurtuldun... Gece sona erdi.";
+                sounds.playWin();
+            } else {
+                endTitle.innerText = "YAKALANDIN";
+                endTitle.className = "text-7xl font-bold text-red-600 mb-4 tracking-widest font-creep";
+                endDesc.innerText = message;
+            }
+
+            endScreen.classList.remove('hidden');
+            endScreen.classList.add('flex');
+        }
+
+        function render() {
+            ctx.fillStyle = '#020202';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (camOpen) {
+                renderCameraFeed();
+            } else {
+                renderOffice();
+            }
+
+            // Dark Vignette Overlay for extra horror depth
+            const gradient = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 300, canvas.width / 2, canvas.height / 2, 700);
+            gradient.addColorStop(0, 'rgba(0,0,0,0)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0.85)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function renderOffice() {
+            // Eerie pitch-black office lighting with light flickering
+            const flicker = leftLight || rightLight ? (Math.random() < 0.05 ? 0.3 : 1.0) : 1.0;
+
+            ctx.fillStyle = '#0a0a0c';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Office Window / Desk area
+            ctx.fillStyle = '#121215';
+            ctx.fillRect(240, 60, 800, 520);
+            ctx.fillStyle = '#070709';
+            ctx.fillRect(300, 480, 680, 180);
+
+            // Left Hallway (Light render layer)
+            if (leftLight) {
+                ctx.fillStyle = `rgba(100, 65, 20, ${flicker})`;
+                ctx.fillRect(0, 0, 240, 720);
+            } else {
+                ctx.fillStyle = '#020203';
+                ctx.fillRect(0, 0, 240, 720);
+            }
+
+            // Left Animatronic Silhouette (rendered in hallway if light is ON, even if door is open or closed)
+            if (leftLight && animatronics.beary.location === 4) {
+                drawHorrorSilhouette(120, 380, '#2e1c10', 'BEARY (KAPIDA)');
+            }
+
+            // Left Door Overlay (Renders ON TOP of hallway when closed)
+            if (leftDoor) {
+                ctx.fillStyle = '#1c1c1f';
+                ctx.fillRect(0, 0, 240, 720);
+                ctx.fillStyle = '#0d0d0f';
+                ctx.fillRect(15, 10, 210, 700);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(200, 360, 15, 15);
+            }
+
+            // Right Hallway (Light render layer)
+            if (rightLight) {
+                ctx.fillStyle = `rgba(100, 65, 20, ${flicker})`;
+                ctx.fillRect(1040, 0, 240, 720);
+            } else {
+                ctx.fillStyle = '#020203';
+                ctx.fillRect(1040, 0, 240, 720);
+            }
+
+            // Right Animatronic Silhouette (rendered in hallway if light is ON)
+            if (rightLight && animatronics.bunny.location === 5) {
+                drawHorrorSilhouette(1160, 380, '#1c1533', 'BUNNY (KAPIDA)');
+            }
+
+            // Right Door Overlay (Renders ON TOP of hallway when closed)
+            if (rightDoor) {
+                ctx.fillStyle = '#1c1c1f';
+                ctx.fillRect(1040, 0, 240, 720);
+                ctx.fillStyle = '#0d0d0f';
+                ctx.fillRect(1055, 10, 210, 700);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(1065, 360, 15, 15);
+            }
+
+            // Pitch black power outage look
+            if (power <= 0) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.95)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Glowing eyes in total darkness
+                if (Math.random() < 0.6) {
+                    ctx.fillStyle = '#ff0000';
+                    ctx.beginPath();
+                    ctx.arc(120 + Math.random() * 4, 320, 6, 0, Math.PI * 2);
+                    ctx.arc(145 + Math.random() * 4, 320, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Desk Fan Animation
+            const fanAngle = (Date.now() / 35) % (Math.PI * 2);
+            ctx.save();
+            ctx.translate(640, 430);
+            ctx.rotate(fanAngle);
+            ctx.fillStyle = '#222';
+            ctx.fillRect(-25, -4, 50, 8);
+            ctx.fillRect(-4, -25, 8, 50);
+            ctx.restore();
+        }
+
+        function renderCameraFeed() {
+            ctx.fillStyle = '#070a0f';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#7f1d1d';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(50, 50, 700, 380);
+
+            ctx.fillStyle = '#ef4444';
+            ctx.font = '24px VT323';
+            ctx.fillText(`KAMERA YAYINI: ${camNames[currentCam]}`, 70, 90);
+
+            if (currentCam === 1) {
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(200, 200, 400, 150);
+
+                if (animatronics.beary.location === 1) drawHorrorSilhouette(300, 220, '#2e1c10', 'BEARY');
+                if (animatronics.bunny.location === 1) drawHorrorSilhouette(500, 220, '#1c1533', 'BUNNY');
+            } 
+            else if (currentCam === 2) {
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(150, 280, 500, 60);
+
+                if (animatronics.beary.location === 2) drawHorrorSilhouette(350, 230, '#2e1c10', 'BEARY');
+            } 
+            else if (currentCam === 3) {
+                ctx.fillStyle = '#270505';
+                ctx.fillRect(250, 150, 300, 220);
+
+                const state = animatronics.fox.state;
+                if (state === 0) {
+                    ctx.fillStyle = '#991b1b';
+                    ctx.fillText("Perde kapalı...", 320, 260);
+                } else if (state === 1) {
+                    drawHorrorSilhouette(370, 230, '#4a120e', 'FOX (DİKKAT!)');
+                } else if (state >= 2) {
+                    ctx.fillStyle = '#dc2626';
+                    ctx.font = '32px VT323';
+                    ctx.fillText("PERDE BOŞ! KORİDORDA KOŞUYOR!", 260, 260);
+                }
+            } 
+            else if (currentCam === 4) {
+                if (animatronics.beary.location === 4) drawHorrorSilhouette(400, 250, '#2e1c10', 'BEARY');
+                if (animatronics.fox.state === 3) drawHorrorSilhouette(250, 250, '#4a120e', 'FOX (YAKLAŞIYOR!)');
+            } 
+            else if (currentCam === 5) {
+                if (animatronics.bunny.location === 5) drawHorrorSilhouette(400, 250, '#1c1533', 'BUNNY');
+            }
+            else if (currentCam === 6) {
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#dc2626';
+                ctx.font = '28px VT323';
+                ctx.textAlign = 'center';
+                ctx.fillText("[ SİNYAL KESİLDİ - ÇIRPINMA SESLERİ ]", canvas.width / 2, canvas.height / 2);
+                ctx.font = '20px VT323';
+                ctx.fillStyle = '#737373';
+                ctx.fillText("*Karanlıkta tırmalama ve metal sesleri duyuluyor*", canvas.width / 2, canvas.height / 2 + 40);
+                ctx.textAlign = 'left';
+            }
+
+            // Heavy Static Grain Overlay
+            ctx.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.18 + 0.05})`;
+            for (let i = 0; i < canvas.height; i += 3) {
+                ctx.fillRect(0, i, canvas.width, Math.random() * 2);
+            }
+        }
+
+        // Creepy Animatronic silhouette with glowing red eyes
+        function drawHorrorSilhouette(x, y, color, name) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(0, -20, 32, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillRect(-28, 0, 56, 65);
+
+            // Glowing Piercing Red Eyes
+            const eyeFlicker = Math.random() < 0.1 ? '#000' : '#ff0000';
+            ctx.fillStyle = eyeFlicker;
+            ctx.shadowColor = '#ff0000';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(-12, -25, 6, 0, Math.PI * 2);
+            ctx.arc(12, -25, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = '#ef4444';
+            ctx.font = '18px VT323';
+            ctx.textAlign = 'center';
+            ctx.fillText(name, 0, 80);
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            if (currentState === GAME_STATES.PLAYING) {
+                secondTimer += dt;
+                if (secondTimer >= SECONDS_PER_HOUR) {
+                    secondTimer = 0;
+                    timeHour++;
+                    clockText.innerText = timeHour === 0 ? "12" : timeHour;
+                    if (timeHour >= 6) {
+                        currentState = GAME_STATES.WIN;
+                        showEndScreen(true, "");
+                    }
+                }
+
+                const powerDrainRate = 0.45 * powerUsage;
+                power -= powerDrainRate * dt;
+                powerText.innerText = Math.max(0, Math.ceil(power));
+
+                if (power <= 0 && power > -999) {
+                    power = -1000; // Trigger once flag
+                    leftDoor = false;
+                    rightDoor = false;
+                    leftLight = false;
+                    rightLight = false;
+                    camOpen = false;
+                    camOverlay.classList.add('hidden');
+                    updatePowerUsage();
+
+                    // Force Beary into the office
+                    animatronics.beary.location = 4;
+
+                    // Play creepy music box melody in the dark office, then jumpscare
+                    playMusicBoxMelody(() => {
+                        if (currentState === GAME_STATES.PLAYING) {
+                            triggerJumpscare('Beary');
+                        }
+                    });
+                }
+
+                if (power >= 0) {
+                    updateAI(dt);
+                    updateHeartbeat(timestamp);
+                }
+                render();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        requestAnimationFrame(gameLoop);
     </script>
 </body>
 </html>
