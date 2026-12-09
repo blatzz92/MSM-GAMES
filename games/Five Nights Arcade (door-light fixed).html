@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Five Nights Arcade - Düğme Düzeltmesi</title>
+  <style>
+    html, body, iframe { width: 100%; height: 100%; margin: 0; border: 0; background: #000; }
+  </style>
+</head>
+<body>
+  <iframe id="game" title="Five Nights Arcade"></iframe>
+  <script>
+    const originalUrl = './Five%20Nights%20Arcade%20(an%20fan%20made%20fnaf%20game).html';
+
+    fetch(originalUrl)
+      .then(response => {
+        if (!response.ok) throw new Error('Oyun dosyası yüklenemedi');
+        return response.text();
+      })
+      .then(html => {
+        html = html.replace(
+          /btnLeftDoor\.addEventListener\('click', \(\) => \{[\s\S]*?\n        \}\);/,
+          `btnLeftDoor.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            leftDoor = !leftDoor;
+            if (leftDoor) {
+              leftLight = false;
+              txtLeftLight.innerText = "KAPALI";
+              btnLeftLight.classList.remove('bg-amber-600');
+            }
+            txtLeftDoor.innerText = leftDoor ? "KAPALI" : "AÇIK";
+            btnLeftDoor.classList.toggle('bg-red-800', leftDoor);
+            sounds.playDoor();
+            updatePowerUsage();
+        });`
+        );
+
+        html = html.replace(
+          /btnRightDoor\.addEventListener\('click', \(\) => \{[\s\S]*?\n        \}\);/,
+          `btnRightDoor.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            rightDoor = !rightDoor;
+            if (rightDoor) {
+              rightLight = false;
+              txtRightLight.innerText = "KAPALI";
+              btnRightLight.classList.remove('bg-amber-600');
+            }
+            txtRightDoor.innerText = rightDoor ? "KAPALI" : "AÇIK";
+            btnRightDoor.classList.toggle('bg-red-800', rightDoor);
+            sounds.playDoor();
+            updatePowerUsage();
+        });`
+        );
+
+        html = html.replace(
+          /btnLeftLight\.addEventListener\('click', \(\) => \{[\s\S]*?\n        \}\);/,
+          `btnLeftLight.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            leftLight = !leftLight;
+            if (leftLight) {
+              leftDoor = false;
+              txtLeftDoor.innerText = "AÇIK";
+              btnLeftDoor.classList.remove('bg-red-800');
+            }
+            txtLeftLight.innerText = leftLight ? "AÇIK" : "KAPALI";
+            btnLeftLight.classList.toggle('bg-amber-600', leftLight);
+            sounds.playLight();
+            updatePowerUsage();
+        });`
+        );
+
+        html = html.replace(
+          /btnRightLight\.addEventListener\('click', \(\) => \{[\s\S]*?\n        \}\);/,
+          `btnRightLight.addEventListener('click', () => {
+            if (power <= 0 || camOpen) return;
+            rightLight = !rightLight;
+            if (rightLight) {
+              rightDoor = false;
+              txtRightDoor.innerText = "AÇIK";
+              btnRightDoor.classList.remove('bg-red-800');
+            }
+            txtRightLight.innerText = rightLight ? "AÇIK" : "KAPALI";
+            btnRightLight.classList.toggle('bg-amber-600', rightLight);
+            sounds.playLight();
+            updatePowerUsage();
+        });`
+        );
+
+        const iframe = document.getElementById('game');
+        iframe.srcdoc = html;
+      })
+      .catch(error => {
+        document.body.innerHTML = '<p style="color:white;font-family:monospace;padding:20px">' + error.message + '</p>';
+      });
+  </script>
+</body>
+</html>
