@@ -44,6 +44,8 @@
       const RAW=`https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}`;
       const SECRET_GAME_PATH='games/e-s/gizli-oyun.html'.split('/').map(encodeURIComponent).join('/');
       const SECRET_GAME_URL=`${RAW}/${SECRET_GAME_PATH}`;
+      const SECRET_AUDIO_PATH='games/e-s/type-c-takicam.mp3'.split('/').map(encodeURIComponent).join('/');
+      const SECRET_AUDIO_URL=`${RAW}/${SECRET_AUDIO_PATH}`;
       const strings={
         tr:{continue:'DEVAM ET',gamesTitle:'Oyunlar',searchPlaceholder:'Oyun ara...',loading:'Oyunlar yükleniyor…',emptyTitle:'Henüz oyun yok',emptyText:'Games klasöründe gösterilecek bir HTML oyunu bulunamadı.',noResults:'Aramana uygun oyun bulunamadı.',errorTitle:'Oyunlar yüklenemedi',errorText:'İnternet bağlantını kontrol edip yeniden deneyebilirsin.',retry:'Yeniden dene',play:'Oyna',secretGame:'Gizli Oyun',infoTitle:'Bilgi',infoLoading:'Bilgiler yükleniyor…',infoError:'Bilgiler şu anda yüklenemedi.',version:'Sürüm',engine:'Oyun motoru',developers:'Geliştiriciler',footer:'© 2026 MSM-GAMES. Tüm hakları saklıdır.',count:n=>`${n} oyun`},
         en:{continue:'CONTINUE',gamesTitle:'Games',searchPlaceholder:'Search games...',loading:'Loading games…',emptyTitle:'No games yet',emptyText:'No HTML games were found in the games folder.',noResults:'No games match your search.',errorTitle:'Could not load games',errorText:'Check your connection and try again.',retry:'Try again',play:'Play',secretGame:'Secret Game',infoTitle:'Information',infoLoading:'Loading information…',infoError:'Information could not be loaded right now.',version:'Version',engine:'Game engine',developers:'Developers',footer:'© 2026 MSM-GAMES. All rights reserved.',count:n=>`${n} games`}
